@@ -20,7 +20,6 @@ namespace InventoryManagementSystem.Forms
         private Label _lblTitle = null!;
         private Label _lblSubtitle = null!;
         private Label _lblProfileMeta = null!;
-        private Label _lblRoleSummary = null!;
 
         private TextBox _txtFullName = null!;
         private TextBox _txtEmail = null!;
@@ -51,7 +50,7 @@ namespace InventoryManagementSystem.Forms
                 BackColor = Color.Transparent
             };
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 240));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 204));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
             var header = new FlowLayoutPanel
@@ -117,11 +116,11 @@ namespace InventoryManagementSystem.Forms
             };
 
             infoCard.Controls.Add(new Label { Text = "Full Name", UseMnemonic = false, Font = UITheme.FontSmall, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Location = new Point(22, 70), AutoSize = true });
-            _txtFullName = new TextBox { Location = new Point(22, 93), Size = new Size(210, 27) };
+            _txtFullName = new TextBox { Location = new Point(22, 93), Size = new Size(280, 28) };
             UITheme.StyleTextBox(_txtFullName);
 
-            infoCard.Controls.Add(new Label { Text = "Email Address", UseMnemonic = false, Font = UITheme.FontSmall, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Location = new Point(246, 70), AutoSize = true });
-            _txtEmail = new TextBox { Location = new Point(246, 93), Size = new Size(220, 27) };
+            infoCard.Controls.Add(new Label { Text = "Email Address", UseMnemonic = false, Font = UITheme.FontSmall, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Location = new Point(320, 70), AutoSize = true });
+            _txtEmail = new TextBox { Location = new Point(320, 93), Size = new Size(300, 28) };
             UITheme.StyleTextBox(_txtEmail);
 
             var btnSaveProfile = new GradientButton
@@ -135,27 +134,10 @@ namespace InventoryManagementSystem.Forms
             };
             btnSaveProfile.Click += BtnSaveProfile_Click;
 
-            _lblRoleSummary = new Label
-            {
-                Text = string.Empty,
-                UseMnemonic = false,
-                Font = UITheme.FontSmall,
-                ForeColor = UITheme.TextSecondary,
-                BackColor = Color.Transparent,
-                Location = new Point(492, 34),
-                MaximumSize = new Size(560, 0),
-                AutoSize = true
-            };
-            infoCard.Resize += (s, e) =>
-            {
-                _lblRoleSummary.MaximumSize = new Size(Math.Max(340, infoCard.ClientSize.Width - 512), 0);
-            };
-
             infoCard.Controls.Add(_lblProfileMeta);
             infoCard.Controls.Add(_txtFullName);
             infoCard.Controls.Add(_txtEmail);
             infoCard.Controls.Add(btnSaveProfile);
-            infoCard.Controls.Add(_lblRoleSummary);
             root.Controls.Add(infoCard, 0, 1);
 
             // Bottom Card: Change Password
@@ -250,18 +232,6 @@ namespace InventoryManagementSystem.Forms
             _lblProfileMeta.Text = $"User ID #{user.UserID}  •  Username: {user.Username}  •  Role: {user.Role} ({user.AccountStatus})";
             _txtFullName.Text = user.FullName;
             _txtEmail.Text = user.EmailAddress;
-
-            _lblRoleSummary.Text = user.IsAdmin
-                ? "Permissions (Administrator):\n" +
-                  "• Full access to Products, Categories, Suppliers & Adjustments\n" +
-                  "• View all transactions, all reports & complete Activity History\n" +
-                  "• Manage user accounts, backups, restores & system settings"
-                : "Permissions (Inventory Staff):\n" +
-                  "• View & search products (read-only)\n" +
-                  "• Record Stock In & Stock Out transactions\n" +
-                  "• View own transactions, own activities & permitted reports\n" +
-                  "• Update personal details & change own password\n" +
-                  "• Restricted: Product edits, Categories, Suppliers, Users & Settings";
         }
 
         private void BtnSaveProfile_Click(object? sender, EventArgs e)

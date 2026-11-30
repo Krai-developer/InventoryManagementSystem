@@ -40,6 +40,7 @@ namespace InventoryManagementSystem.Forms
         private TextBox _txtRemarks = null!;
         private GradientButton _btnSubmit = null!;
 
+        private Label _lblHistoryTitle = null!;
         private DataGridView _dgvHistory = null!;
 
         public StockTransactionForm()
@@ -70,17 +71,20 @@ namespace InventoryManagementSystem.Forms
             _entryCard.Margin = new Padding(0, 0, 12, 0);
             _entryCard.AutoScroll = true;
 
-            int y = 14;
+            int y = 16;
 
-            bool canAdjust = SessionManager.CanAdjustStock;
-            int modeW = canAdjust ? 112 : 170;
+            // Only show the in-card mode switcher when signed in as Administrator ("Stock Management" single nav item).
+            // Standard Users already select "Stock In" or "Stock Out" directly from the left sidebar.
+            bool showModeTabs = SessionManager.CanAdjustStock;
+            int modeW = 112;
 
             _btnModeStockIn = new GradientButton
             {
                 Text = "Stock In",
                 Location = new Point(16, y),
                 Size = new Size(modeW, 36),
-                CornerRadius = 9
+                CornerRadius = 9,
+                Visible = showModeTabs
             };
             _btnModeStockIn.Click += (s, e) => SetTransactionMode("IN");
 
@@ -89,7 +93,8 @@ namespace InventoryManagementSystem.Forms
                 Text = "Stock Out",
                 Location = new Point(16 + modeW + 6, y),
                 Size = new Size(modeW, 36),
-                CornerRadius = 9
+                CornerRadius = 9,
+                Visible = showModeTabs
             };
             _btnModeStockOut.Click += (s, e) => SetTransactionMode("OUT");
 
@@ -99,14 +104,17 @@ namespace InventoryManagementSystem.Forms
                 Location = new Point(16 + (modeW + 6) * 2, y),
                 Size = new Size(modeW, 36),
                 CornerRadius = 9,
-                Visible = canAdjust
+                Visible = showModeTabs
             };
             _btnModeAdjust.Click += (s, e) => SetTransactionMode("ADJUST");
 
-            _entryCard.Controls.Add(_btnModeStockIn);
-            _entryCard.Controls.Add(_btnModeStockOut);
-            _entryCard.Controls.Add(_btnModeAdjust);
-            y += 46;
+            if (showModeTabs)
+            {
+                _entryCard.Controls.Add(_btnModeStockIn);
+                _entryCard.Controls.Add(_btnModeStockOut);
+                _entryCard.Controls.Add(_btnModeAdjust);
+                y += 46;
+            }
 
             _lblFormBanner = new Label
             {
@@ -155,20 +163,20 @@ namespace InventoryManagementSystem.Forms
                 Size = new Size(348, 86)
             };
 
-            _previewBox.Controls.Add(new Label { Text = "SKU:", Font = UITheme.FontSmall, ForeColor = UITheme.TextMuted, BackColor = Color.Transparent, Location = new Point(12, 8), AutoSize = true });
-            _lblSkuValue = new Label { Text = "-", Font = UITheme.FontBold, ForeColor = UITheme.ElectricBlue, BackColor = Color.Transparent, Location = new Point(84, 8), AutoSize = true };
+            _previewBox.Controls.Add(new Label { Text = "SKU:", UseMnemonic = false, Font = UITheme.FontSmall, ForeColor = UITheme.TextMuted, BackColor = Color.Transparent, Location = new Point(12, 8), AutoSize = true });
+            _lblSkuValue = new Label { Text = "-", UseMnemonic = false, Font = UITheme.FontBold, ForeColor = UITheme.ElectricBlue, BackColor = Color.Transparent, Location = new Point(94, 8), AutoSize = true };
             _previewBox.Controls.Add(_lblSkuValue);
 
-            _previewBox.Controls.Add(new Label { Text = "Category:", Font = UITheme.FontSmall, ForeColor = UITheme.TextMuted, BackColor = Color.Transparent, Location = new Point(12, 31), AutoSize = true });
-            _lblCategoryValue = new Label { Text = "-", Font = UITheme.FontRegular, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Location = new Point(84, 31), AutoSize = true };
+            _previewBox.Controls.Add(new Label { Text = "Category:", UseMnemonic = false, Font = UITheme.FontSmall, ForeColor = UITheme.TextMuted, BackColor = Color.Transparent, Location = new Point(12, 31), AutoSize = true });
+            _lblCategoryValue = new Label { Text = "-", UseMnemonic = false, Font = UITheme.FontRegular, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Location = new Point(94, 31), AutoSize = true };
             _previewBox.Controls.Add(_lblCategoryValue);
 
-            _previewBox.Controls.Add(new Label { Text = "Current:", Font = UITheme.FontSmall, ForeColor = UITheme.TextMuted, BackColor = Color.Transparent, Location = new Point(12, 56), AutoSize = true });
-            _lblCurrentStockValue = new Label { Text = "0", Font = UITheme.FontBold, ForeColor = UITheme.TextPrimary, BackColor = Color.Transparent, Location = new Point(84, 55), AutoSize = true };
+            _previewBox.Controls.Add(new Label { Text = "Current:", UseMnemonic = false, Font = UITheme.FontSmall, ForeColor = UITheme.TextMuted, BackColor = Color.Transparent, Location = new Point(12, 56), AutoSize = true });
+            _lblCurrentStockValue = new Label { Text = "0", UseMnemonic = false, Font = UITheme.FontBold, ForeColor = UITheme.TextPrimary, BackColor = Color.Transparent, Location = new Point(94, 55), AutoSize = true };
             _previewBox.Controls.Add(_lblCurrentStockValue);
 
-            _previewBox.Controls.Add(new Label { Text = "After:", Font = UITheme.FontSmall, ForeColor = UITheme.TextMuted, BackColor = Color.Transparent, Location = new Point(188, 56), AutoSize = true });
-            _lblProjectedStockValue = new Label { Text = "0", Font = UITheme.FontBold, ForeColor = UITheme.TealGlow, BackColor = Color.Transparent, Location = new Point(236, 55), AutoSize = true };
+            _previewBox.Controls.Add(new Label { Text = "After:", UseMnemonic = false, Font = UITheme.FontSmall, ForeColor = UITheme.TextMuted, BackColor = Color.Transparent, Location = new Point(188, 56), AutoSize = true });
+            _lblProjectedStockValue = new Label { Text = "0", UseMnemonic = false, Font = UITheme.FontBold, ForeColor = UITheme.TealGlow, BackColor = Color.Transparent, Location = new Point(242, 55), AutoSize = true };
             _previewBox.Controls.Add(_lblProjectedStockValue);
 
             _entryCard.Controls.Add(_previewBox);
@@ -252,15 +260,17 @@ namespace InventoryManagementSystem.Forms
             historyCard.Dock = DockStyle.Fill;
 
             var historyTop = new Panel { Dock = DockStyle.Top, Height = 38, BackColor = Color.Transparent };
-            historyTop.Controls.Add(new Label
+            _lblHistoryTitle = new Label
             {
                 Text = "Stock Transaction History",
+                UseMnemonic = false,
                 Font = UITheme.FontSectionHeader,
                 ForeColor = UITheme.TextPrimary,
                 BackColor = Color.Transparent,
                 Location = new Point(2, 4),
                 AutoSize = true
-            });
+            };
+            historyTop.Controls.Add(_lblHistoryTitle);
 
             _dgvHistory = new DataGridView { Dock = DockStyle.Fill };
             UITheme.StyleDataGridView(_dgvHistory);
@@ -450,7 +460,21 @@ namespace InventoryManagementSystem.Forms
 
         private void LoadHistoryGrid()
         {
-            List<StockTransaction> history = _txRepo.GetTransactions(maxRows: 100);
+            bool scopedBySidebar = !SessionManager.CanAdjustStock;
+            if (scopedBySidebar)
+            {
+                _lblHistoryTitle.Text = _transactionType == "OUT"
+                    ? "Recent Stock-Out Records"
+                    : "Recent Stock-In Records";
+            }
+            else
+            {
+                _lblHistoryTitle.Text = "Stock Transaction History";
+            }
+
+            List<StockTransaction> history = _txRepo.GetTransactions(
+                transactionType: scopedBySidebar ? _transactionType : "ALL",
+                maxRows: 100);
 
             _dgvHistory.Rows.Clear();
             _dgvHistory.Columns.Clear();
