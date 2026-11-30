@@ -264,9 +264,18 @@
       gap: 7px;
     }
 
+    .mock-sec {
+      font-size: 8px;
+      font-weight: 700;
+      letter-spacing: 0.7px;
+      color: #6482ad;
+      padding: 4px 6px 1px;
+      text-transform: uppercase;
+    }
+
     .mock-nav {
-      font-size: 10px;
-      padding: 6px 8px;
+      font-size: 9.5px;
+      padding: 5px 8px;
       border-radius: 6px;
       color: #94a3b8;
     }
@@ -275,6 +284,7 @@
       background: linear-gradient(90deg, #0ea5e9, #2563eb);
       color: #ffffff;
       font-weight: 600;
+      border-left: 2px solid #7dd3fc;
     }
 
     .mock-main {
@@ -486,18 +496,25 @@
 
       <div class="preview-frame" aria-label="Inventory Pro Desktop Preview">
         <div class="win-bar">
-          <span>Inventory and Stock Management System</span>
+          <span>Inventory and Stock Management System • Administrator</span>
           <div class="win-dots">
             <span></span><span></span><span></span>
           </div>
         </div>
         <div class="mock-body">
           <div class="mock-sidebar">
+            <div class="mock-sec">Operations</div>
             <div class="mock-nav active">Dashboard</div>
             <div class="mock-nav">Products</div>
             <div class="mock-nav">Categories</div>
-            <div class="mock-nav">Stock In/Out</div>
+            <div class="mock-nav">Suppliers</div>
+            <div class="mock-nav">Stock Mgmt</div>
+            <div class="mock-sec">Analytics</div>
             <div class="mock-nav">Reports</div>
+            <div class="mock-nav">Activity</div>
+            <div class="mock-sec">System</div>
+            <div class="mock-nav">Users</div>
+            <div class="mock-nav">Settings</div>
           </div>
           <div class="mock-main">
             <div class="mock-kpis">
@@ -511,17 +528,17 @@
               <div class="mock-row">
                 <span>P001 • Laptop</span>
                 <span>Qty: 15</span>
-                <span class="pill green">In Stock</span>
+                <span class="pill green">● In Stock</span>
               </div>
               <div class="mock-row">
                 <span>P002 • Mouse</span>
                 <span>Qty: 50</span>
-                <span class="pill green">In Stock</span>
+                <span class="pill green">● In Stock</span>
               </div>
               <div class="mock-row">
                 <span>P004 • Cable</span>
                 <span>Qty: 5</span>
-                <span class="pill amber">Low Stock</span>
+                <span class="pill amber">● Low Stock</span>
               </div>
             </div>
           </div>
@@ -533,16 +550,28 @@
       <h2>Included Features</h2>
       <div class="features-grid">
         <div class="feature-card">
-          <h3>Product &amp; Category CRUD</h3>
-          <p>Add, edit, search, inspect, and delete products and categories with duplicate-SKU validation and relational protection.</p>
+          <h3>Single-Admin &amp; Staff RBAC</h3>
+          <p>PBKDF2-SHA256 salted login, self-service User registration, one-time Admin setup, lockout protection, and strict role-scoped views.</p>
         </div>
         <div class="feature-card">
-          <h3>Stock In &amp; Stock Out</h3>
-          <p>Record incoming deliveries and outgoing dispatches inside atomic SQL Server transactions with live balance previews.</p>
+          <h3>Products, Categories &amp; Suppliers</h3>
+          <p>Full master-data CRUD with portable local product photo storage, duplicate-SKU protection, and safe-delete foreign key checks.</p>
         </div>
         <div class="feature-card">
-          <h3>Alerts &amp; CSV Reports</h3>
-          <p>Spot low-stock and out-of-stock items immediately, restock in one click, and export valuation or audit logs to CSV.</p>
+          <h3>Stock In, Stock Out &amp; Adjustments</h3>
+          <p>Record deliveries, dispatches, and Admin-controlled stock adjustments inside ACID SQL Server transactions with user attribution.</p>
+        </div>
+        <div class="feature-card">
+          <h3>7 Reports, Print/PDF &amp; CSV Export</h3>
+          <p>Filter inventory, valuation, low-stock, and movement reports by date, product, category, or supplier with Print/PDF preview and CSV export.</p>
+        </div>
+        <div class="feature-card">
+          <h3>Verified Backup &amp; Auto-Backup</h3>
+          <p>Create integrity-verified JSON backups (including embedded product photos), restore safely in one transaction, and auto-backup on exit.</p>
+        </div>
+        <div class="feature-card">
+          <h3>Audit &amp; Activity History</h3>
+          <p>Automatic user-attributed logs for logins, product edits, stock movements, adjustments, account changes, and database backups.</p>
         </div>
       </div>
     </section>

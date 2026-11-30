@@ -562,23 +562,27 @@ namespace InventoryManagementSystem.Forms
                 ofd.Filter = "Image Files (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp";
                 if (ofd.ShowDialog(FindForm()) == DialogResult.OK)
                 {
-                    _currentImagePath = ofd.FileName;
-                    LoadThumbFromFile(_currentImagePath, _txtSku.Text);
+                    try
+                    {
+                        _currentImagePath = ImageStorageHelper.ImportProductImage(ofd.FileName, _txtSku.Text);
+                        LoadThumbFromFile(_currentImagePath, _txtSku.Text);
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show($"Could not import product image:\n{ex.Message}",
+                            "Image Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    }
                 }
             }
         }
 
         private void LoadThumbFromFile(string path, string fallbackLabel)
         {
-            if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+            Image? loaded = ImageStorageHelper.TryLoadImageUnlocked(path);
+            if (loaded != null)
             {
-                try
-                {
-                    using var stream = new FileStream(path, FileMode.Open, FileAccess.Read);
-                    _picProductThumb.Image = Image.FromStream(stream);
-                    return;
-                }
-                catch { }
+                _picProductThumb.Image = loaded;
+                return;
             }
             RenderDefaultThumb(fallbackLabel);
         }

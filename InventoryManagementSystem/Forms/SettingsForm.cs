@@ -54,7 +54,7 @@ namespace InventoryManagementSystem.Forms
                 AutoScroll = true
             };
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 74));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 204));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 240));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 208));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
@@ -142,10 +142,55 @@ namespace InventoryManagementSystem.Forms
                 AutoSize = true
             };
 
+            var tglAutoBackup = new ToggleSwitch
+            {
+                Checked = AppSettings.Current.AutoBackupOnClose,
+                Location = new Point(22, 174)
+            };
+            tglAutoBackup.CheckedChanged += (s, e) =>
+            {
+                AppSettings.Current.AutoBackupOnClose = tglAutoBackup.Checked;
+                AppSettings.Save();
+            };
+
+            var lblAutoBackup = new Label
+            {
+                Text = "Auto-backup when closing app (automatically keeps latest 5 rolling backups)",
+                UseMnemonic = false,
+                Font = UITheme.FontSmall,
+                ForeColor = UITheme.TextSecondary,
+                BackColor = Color.Transparent,
+                Location = new Point(76, 176),
+                AutoSize = true
+            };
+
+            var btnOpenAutoFolder = new Button
+            {
+                Text = "Open Auto-Backups",
+                Location = new Point(660, 169),
+                Size = new Size(156, 30)
+            };
+            UITheme.StyleSecondaryButton(btnOpenAutoFolder);
+            btnOpenAutoFolder.Click += (s, e) =>
+            {
+                try
+                {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = AppSettings.RollingBackupDirectory,
+                        UseShellExecute = true
+                    });
+                }
+                catch { }
+            };
+
             _backupCard.Controls.Add(lblBackupHeader);
             _backupCard.Controls.Add(lblBackupDesc);
             _backupCard.Controls.Add(btnBackup);
             _backupCard.Controls.Add(_lblBackupStatus);
+            _backupCard.Controls.Add(tglAutoBackup);
+            _backupCard.Controls.Add(lblAutoBackup);
+            _backupCard.Controls.Add(btnOpenAutoFolder);
             root.Controls.Add(_backupCard, 0, 1);
 
             // 2. Restore Card

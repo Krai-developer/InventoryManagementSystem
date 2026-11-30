@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Printing;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -33,6 +34,8 @@ namespace InventoryManagementSystem.Forms
 
         private DataGridView _dgvReport = null!;
         private bool _suppressEvents = false;
+        private int _printRowIndex = 0;
+        private int _printPageNumber = 1;
 
         public ReportsForm()
         {
@@ -174,10 +177,22 @@ namespace InventoryManagementSystem.Forms
             _cboProduct.SelectedIndexChanged += (s, e) => GenerateReport();
             _pnlDateFilters.Controls.Add(_cboProduct);
 
+            var btnPrintPdf = new GradientButton
+            {
+                Text = "Print / PDF",
+                Size = new Size(132, 34),
+                CornerRadius = 9,
+                GradientStart = UITheme.ElectricBlue,
+                GradientEnd = UITheme.PrimaryBlue,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                Location = new Point(filterCard.Width - 300, 72)
+            };
+            btnPrintPdf.Click += BtnPrintPreview_Click;
+
             var btnExportCsv = new GradientButton
             {
                 Text = "Export CSV",
-                Size = new Size(140, 34),
+                Size = new Size(132, 34),
                 CornerRadius = 9,
                 GradientStart = UITheme.TealGlow,
                 GradientEnd = UITheme.SuccessGreen,
@@ -190,6 +205,7 @@ namespace InventoryManagementSystem.Forms
             filterCard.Controls.Add(_cboCategory);
             filterCard.Controls.Add(_cboSupplier);
             filterCard.Controls.Add(_pnlDateFilters);
+            filterCard.Controls.Add(btnPrintPdf);
             filterCard.Controls.Add(btnExportCsv);
 
             // Summary Row
@@ -446,6 +462,175 @@ namespace InventoryManagementSystem.Forms
             if (value.Contains(',') || value.Contains('"') || value.Contains('\n'))
                 return $"\"{value.Replace("\"", "\"\"")}\"";
             return value;
+        }
+
+        private void BtnPrintPreview_Click(object? sender, EventArgs e)
+        {
+            if (_dgvReport.Rows.Count == 0)
+            {
+                MessageBox.Show("No rows to print or save as PDF.", "Empty Report",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            try
+            {
+                string reportTitle = _cboReportType.SelectedItem?.ToString() ?? "Inventory Report";
+                using var doc = new PrintDocument
+                {
+                    DocumentName = $"InventoryPro_{reportTitle}"
+                };
+                doc.DefaultPageSettings.Landscape = true;
+                doc.DefaultPageSettings.Margins = new Margins(40, 40, 44, 44);
+
+                doc.BeginPrint += (s, ev) =>
+                {
+                    _printRowIndex = 0;
+                    _printPageNumber = 1;
+                };
+                doc.PrintPage += (s, ev) => RenderPrintPage(ev, reportTitle);
+
+                using var preview = new PrintPreviewDialog
+                {
+                    Document = doc,
+                    Text = $"Print / Save as PDF Preview — {reportTitle}",
+                    Width = 1100,
+                    Height = 760,
+                    StartPosition = FormStartPosition.CenterParent,
+                    ShowIcon = false
+                };
+                preview.ShowDialog(FindForm());
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Unable to open Print / PDF preview:\n{ex.Message}",
+                    "Print Preview Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void RenderPrintPage(PrintPageEventArgs e, string reportTitle)
+        {
+            Graphics g = e.Graphics!;
+            Rectangle bounds = e.MarginBounds;
+            float y = bounds.Top;
+
+            var visibleCols = new List<DataGridViewColumn>();
+            float totalWeight = 0f;
+            foreach (DataGridViewColumn col in _dgvReport.Columns)
+            {
+                if (col.Visible)
+                {
+                    visibleCols.Add(col);
+                    totalWeight += Math.Max(8f, col.FillWeight);
+                }
+            }
+            if (visibleCols.Count == 0)
+            {
+                e.HasMorePages = false;
+                return;
+            }
+
+            using var titleFont = new Font("Segoe UI", 14F, FontStyle.Bold);
+            using var subFont = new Font("Segoe UI", 8.5F, FontStyle.Regular);
+            using var hdrFont = new Font("Segoe UI Semibold", 8.75F, FontStyle.Bold);
+            using var cellFont = new Font("Segoe UI", 8.5F, FontStyle.Regular);
+            using var navyBrush = new SolidBrush(Color.FromArgb(15, 23, 42));
+            using var blueBrush = new SolidBrush(Color.FromArgb(37, 99, 235));
+            using var mutedBrush = new SolidBrush(Color.FromArgb(71, 85, 105));
+            using var borderPen = new Pen(Color.FromArgb(203, 213, 225), 1f);
+
+            // Page 1 Header Banner + Summary Bar
+            if (_printPageNumber == 1)
+            {
+                g.FillRectangle(blueBrush, bounds.Left, y, 5, 42);
+                g.DrawString("Inventory Pro — Inventory & Stock Management System", subFont, blueBrush, bounds.Left + 12, y);
+                g.DrawString(reportTitle, titleFont, navyBrush, bounds.Left + 11, y + 15);
+
+                string metaRight = $"Generated: {DateTime.Now:MMM dd, yyyy hh:mm tt}   |   By: {SessionManager.CurrentActorLabel}";
+                SizeF metaSz = g.MeasureString(metaRight, subFont);
+                g.DrawString(metaRight, subFont, mutedBrush, bounds.Right - metaSz.Width, y + 22);
+                y += 50;
+
+                // Summary Strip
+                RectangleF sumBox = new RectangleF(bounds.Left, y, bounds.Width, 26);
+                using (var sumFill = new SolidBrush(Color.FromArgb(241, 245, 249)))
+                {
+                    g.FillRectangle(sumFill, sumBox);
+                    g.DrawRectangle(borderPen, sumBox.X, sumBox.Y, sumBox.Width, sumBox.Height);
+                }
+                string summaryLine = $"{_lblSummaryMetric1.Text}     •     {_lblSummaryMetric2.Text}" +
+                                     (SessionManager.CanViewValuationReport ? $"     •     {_lblSummaryMetric3.Text}" : string.Empty);
+                g.DrawString(summaryLine, hdrFont, navyBrush, bounds.Left + 10, y + 5);
+                y += 36;
+            }
+            else
+            {
+                g.DrawString($"{reportTitle} (Continued)", hdrFont, mutedBrush, bounds.Left, y);
+                y += 22;
+            }
+
+            // Table Column Headers
+            float headerH = 26f;
+            using (var thFill = new SolidBrush(Color.FromArgb(15, 23, 42)))
+            {
+                g.FillRectangle(thFill, bounds.Left, y, bounds.Width, headerH);
+            }
+
+            float colX = bounds.Left;
+            var colWidths = new float[visibleCols.Count];
+            for (int i = 0; i < visibleCols.Count; i++)
+            {
+                colWidths[i] = bounds.Width * (Math.Max(8f, visibleCols[i].FillWeight) / totalWeight);
+                RectangleF hRect = new RectangleF(colX + 5, y + 4, colWidths[i] - 10, headerH - 8);
+                g.DrawString(visibleCols[i].HeaderText, hdrFont, Brushes.White, hRect, new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap });
+                colX += colWidths[i];
+            }
+            y += headerH;
+
+            // Table Rows
+            float rowH = 23f;
+            float maxBottom = bounds.Bottom - 24f;
+            using var zebraBrush = new SolidBrush(Color.FromArgb(248, 250, 252));
+            var cellFormat = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap, LineAlignment = StringAlignment.Center };
+
+            while (_printRowIndex < _dgvReport.Rows.Count)
+            {
+                if (y + rowH > maxBottom)
+                {
+                    DrawPrintFooter(g, bounds, subFont, mutedBrush, _printPageNumber);
+                    _printPageNumber++;
+                    e.HasMorePages = true;
+                    return;
+                }
+
+                DataGridViewRow row = _dgvReport.Rows[_printRowIndex];
+                if (_printRowIndex % 2 == 1)
+                {
+                    g.FillRectangle(zebraBrush, bounds.Left, y, bounds.Width, rowH);
+                }
+
+                float rx = bounds.Left;
+                for (int i = 0; i < visibleCols.Count; i++)
+                {
+                    string val = row.Cells[visibleCols[i].Index].FormattedValue?.ToString() ?? string.Empty;
+                    RectangleF cRect = new RectangleF(rx + 5, y, colWidths[i] - 10, rowH);
+                    g.DrawString(val, cellFont, navyBrush, cRect, cellFormat);
+                    rx += colWidths[i];
+                }
+
+                g.DrawLine(borderPen, bounds.Left, y + rowH, bounds.Right, y + rowH);
+                y += rowH;
+                _printRowIndex++;
+            }
+
+            DrawPrintFooter(g, bounds, subFont, mutedBrush, _printPageNumber);
+            e.HasMorePages = false;
+        }
+
+        private static void DrawPrintFooter(Graphics g, Rectangle bounds, Font font, Brush brush, int pageNum)
+        {
+            string pageText = $"Page {pageNum}  •  Tip: Choose 'Microsoft Print to PDF' in the Print dialog to save as a PDF file.";
+            g.DrawString(pageText, font, brush, bounds.Left, bounds.Bottom - 16);
         }
 
         private void DgvReport_CellPainting(object? sender, DataGridViewCellPaintingEventArgs e)

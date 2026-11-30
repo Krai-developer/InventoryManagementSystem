@@ -53,6 +53,7 @@ namespace InventoryManagementSystem.Database
         public int ReorderLevel { get; set; }
         public string? SupplierName { get; set; }
         public string? ImagePath { get; set; }
+        public string? ImageBase64 { get; set; }
         public bool IsActive { get; set; }
         public DateTime CreatedAt { get; set; }
     }
@@ -147,6 +148,45 @@ namespace InventoryManagementSystem.Database
             catch (Exception ex)
             {
                 message = $"Failed to create backup: {ex.Message}";
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Creates a silent rolling automatic backup in Documents\InventoryPro\Backups\
+        /// and keeps only the N most recent AutoBackup_*.json files.
+        /// </summary>
+        public bool CreateRollingAutoBackup(out string savedFilePath)
+        {
+            savedFilePath = string.Empty;
+            if (!SessionManager.IsAdmin)
+                return false;
+
+            try
+            {
+                string folder = AppSettings.RollingBackupDirectory;
+                savedFilePath = Path.Combine(folder, $"AutoBackup_{DateTime.Now:yyyyMMdd_HHmmss}.json");
+
+                InventoryBackupData backup = ExportAllTables();
+                string json = JsonSerializer.Serialize(backup, JsonOptions);
+                File.WriteAllText(savedFilePath, json);
+
+                // Prune older rolling backups beyond MaxRollingBackups
+                int keep = Math.Max(1, AppSettings.Current.MaxRollingBackups);
+                var existing = new DirectoryInfo(folder)
+                    .GetFiles("AutoBackup_*.json")
+                    .OrderByDescending(f => f.CreationTimeUtc)
+                    .ToList();
+
+                for (int i = keep; i < existing.Count; i++)
+                {
+                    try { existing[i].Delete(); } catch { }
+                }
+
+                return true;
+            }
+            catch
+            {
                 return false;
             }
         }
@@ -333,6 +373,7 @@ namespace InventoryManagementSystem.Database
                             ExecuteNonQuery(conn, tx, "SET IDENTITY_INSERT dbo.Products ON;");
                             foreach (var p in backup.Products)
                             {
+                                string? restoredImgPath = ImageStorageHelper.RestoreImageFromBase64(p.ImagePath, p.ImageBase64);
                                 using (SqlCommand cmd = new SqlCommand(@"
                                     INSERT INTO dbo.Products (ProductID, SKU, ProductName, Description, CategoryID, SupplierID, PurchasePrice, UnitPrice, QuantityInStock, ReorderLevel, SupplierName, ImagePath, IsActive, CreatedAt)
                                     VALUES (@ProductID, @SKU, @ProductName, @Description, @CategoryID, @SupplierID, @PurchasePrice, @UnitPrice, @QuantityInStock, @ReorderLevel, @SupplierName, @ImagePath, @IsActive, @CreatedAt);", conn, tx))
@@ -348,7 +389,7 @@ namespace InventoryManagementSystem.Database
                                     cmd.Parameters.AddWithValue("@QuantityInStock", p.QuantityInStock);
                                     cmd.Parameters.AddWithValue("@ReorderLevel", p.ReorderLevel);
                                     cmd.Parameters.AddWithValue("@SupplierName", (object?)p.SupplierName ?? DBNull.Value);
-                                    cmd.Parameters.AddWithValue("@ImagePath", (object?)p.ImagePath ?? DBNull.Value);
+                                    cmd.Parameters.AddWithValue("@ImagePath", (object?)restoredImgPath ?? DBNull.Value);
                                     cmd.Parameters.AddWithValue("@IsActive", p.IsActive);
                                     cmd.Parameters.AddWithValue("@CreatedAt", p.CreatedAt);
                                     cmd.ExecuteNonQuery();
@@ -485,6 +526,7 @@ namespace InventoryManagementSystem.Database
                 {
                     while (r.Read())
                     {
+                        string? imgPath = r.IsDBNull(11) ? null : r.GetString(11);
                         data.Products.Add(new ProductBackupRow
                         {
                             ProductID = r.GetInt32(0),
@@ -498,7 +540,8 @@ namespace InventoryManagementSystem.Database
                             QuantityInStock = r.GetInt32(8),
                             ReorderLevel = r.GetInt32(9),
                             SupplierName = r.IsDBNull(10) ? null : r.GetString(10),
-                            ImagePath = r.IsDBNull(11) ? null : r.GetString(11),
+                            ImagePath = imgPath,
+                            ImageBase64 = ImageStorageHelper.ReadImageAsBase64(imgPath),
                             IsActive = r.GetBoolean(12),
                             CreatedAt = r.GetDateTime(13)
                         });

@@ -16,12 +16,14 @@ namespace InventoryManagementSystem
             bool dbReady = DatabaseInitializer.InitializeDatabase(out string statusMessage);
             if (!dbReady)
             {
-                MessageBox.Show(
-                    $"{statusMessage}\n\nMake sure SQL Server LocalDB ((localdb)\\MSSQLLocalDB) or SQL Server Express (.\\SQLEXPRESS) is running, or run Database\\DatabaseSetup.sql in SSMS.",
-                    "Database Connection Error",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
-                return;
+                using (var connDlg = new DatabaseConnectionDialog(statusMessage))
+                {
+                    if (connDlg.ShowDialog() != DialogResult.OK)
+                    {
+                        return;
+                    }
+                    statusMessage = connDlg.ConnectedStatusMessage;
+                }
             }
 
             var userRepo = new UserRepository();

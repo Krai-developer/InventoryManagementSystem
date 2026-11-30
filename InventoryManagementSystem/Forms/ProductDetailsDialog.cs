@@ -216,17 +216,11 @@ namespace InventoryManagementSystem.Forms
 
         private void DrawPlaceholderImage()
         {
-            if (!string.IsNullOrWhiteSpace(_product.ImagePath) && File.Exists(_product.ImagePath))
+            Image? loaded = ImageStorageHelper.TryLoadImageUnlocked(_product.ImagePath);
+            if (loaded != null)
             {
-                try
-                {
-                    using var stream = new FileStream(_product.ImagePath, FileMode.Open, FileAccess.Read);
-                    _picProduct.Image = Image.FromStream(stream);
-                    return;
-                }
-                catch
-                {
-                }
+                _picProduct.Image = loaded;
+                return;
             }
 
             Bitmap bmp = new Bitmap(128, 128);
@@ -255,9 +249,17 @@ namespace InventoryManagementSystem.Forms
                 {
                     try
                     {
-                        using var stream = new FileStream(ofd.FileName, FileMode.Open, FileAccess.Read);
-                        _picProduct.Image = Image.FromStream(stream);
-                        _product.ImagePath = ofd.FileName;
+                        string importedPath = ImageStorageHelper.ImportProductImage(ofd.FileName, _product.SKU);
+                        Image? loaded = ImageStorageHelper.TryLoadImageUnlocked(importedPath);
+                        if (loaded != null)
+                        {
+                            _picProduct.Image = loaded;
+                            _product.ImagePath = importedPath;
+                            if (SessionManager.CanManageProducts)
+                            {
+                                new ProductRepository().UpdateProduct(_product);
+                            }
+                        }
                     }
                     catch (Exception ex)
                     {

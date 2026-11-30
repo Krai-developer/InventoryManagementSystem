@@ -389,10 +389,15 @@ namespace InventoryManagementSystem.Forms
 
             _tglDarkMode = new ToggleSwitch
             {
-                Checked = true,
+                Checked = AppSettings.Current.DarkMode,
                 Location = new Point(140, 61)
             };
-            _tglDarkMode.CheckedChanged += (s, e) => ApplyThemeMode(_tglDarkMode.Checked);
+            _tglDarkMode.CheckedChanged += (s, e) =>
+            {
+                AppSettings.Current.DarkMode = _tglDarkMode.Checked;
+                AppSettings.Save();
+                ApplyThemeMode(_tglDarkMode.Checked);
+            };
 
             darkModePanel.Controls.Add(btnLogout);
             darkModePanel.Controls.Add(lblDarkMode);
@@ -588,7 +593,13 @@ namespace InventoryManagementSystem.Forms
                 if (result == DialogResult.No)
                 {
                     e.Cancel = true;
+                    return;
                 }
+            }
+
+            if (SessionManager.IsAdmin && AppSettings.Current.AutoBackupOnClose)
+            {
+                new BackupService().CreateRollingAutoBackup(out _);
             }
         }
 
