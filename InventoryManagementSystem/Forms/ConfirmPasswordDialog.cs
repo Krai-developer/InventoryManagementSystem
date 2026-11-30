@@ -279,15 +279,15 @@ namespace InventoryManagementSystem.Forms
         public static bool PromptBackupPassphrase(IWin32Window? owner, bool creatingNewBackup, out string passphrase)
         {
             passphrase = string.Empty;
-            string title = creatingNewBackup ? "Encrypt Backup (AES-256)" : "Decrypt Encrypted Backup";
+            string title = creatingNewBackup ? "Set Backup Password" : "Unlock Backup";
             string sub = creatingNewBackup
-                ? "Enter a passphrase to encrypt this .imsbak backup with AES-256-GCM."
-                : "This backup is AES-256 encrypted. Enter its passphrase to unlock.";
+                ? "Enter a password to protect this backup file."
+                : "This backup is password-protected. Enter its password to unlock.";
 
             using var dlg = new ConfirmPasswordDialog(
                 title,
                 sub,
-                creatingNewBackup ? "Encrypt & Save" : "Unlock Backup",
+                creatingNewBackup ? "Save Backup" : "Unlock",
                 isBackupPassphraseMode: true,
                 requireConfirmation: creatingNewBackup);
 

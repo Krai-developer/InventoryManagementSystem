@@ -802,10 +802,8 @@ namespace InventoryManagementSystem.Forms
                 "Inventory Pro — Inventory and Stock Management System\n\n" +
                 "Platform: C# Windows Forms (.NET 9.0)\n" +
                 "Database: Microsoft SQL Server (ADO.NET)\n" +
-                "Security: PBKDF2-SHA256 Auth, Single-Admin RBAC, Idle Auto-Lock,\n" +
-                "Admin Re-Auth Gates, SHA-256 Signed & AES-256 Encrypted Backups.\n" +
-                "Features: Products, Categories, Suppliers, Stock-In / Stock-Out,\n" +
-                "Low-Stock Alerts, 7 Reports + CSV/PDF, and Activity Audit Trail.",
+                "Features: Products, Categories, Suppliers, Stock In & Out,\n" +
+                "Low-Stock Alerts, Reports (CSV & PDF), User Accounts, and Backups.",
                 "About Inventory Pro",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);

@@ -191,17 +191,16 @@ namespace InventoryManagementSystem.Database
                     return false;
                 }
 
-                string modeLabel = isEncrypted ? "AES-256 Encrypted + SHA-256 Signed" : "SHA-256 Signed";
+                string modeLabel = isEncrypted ? "Password-Protected" : "Standard";
                 ActivityLogRepository.LogSafe(
                     "Backup Created",
                     Path.GetFileName(filePath),
                     $"[{modeLabel}] Exported {backup.Products.Count} products, {backup.Categories.Count} categories, {backup.Suppliers.Count} suppliers, {backup.StockTransactions.Count} transactions.");
 
-                message = $"Backup created and verified successfully ({modeLabel}).\n" +
+                message = $"Backup saved successfully.\n\n" +
                           $"File: {filePath}\n" +
-                          $"Records: {backup.Categories.Count} categories, {backup.Suppliers.Count} suppliers, " +
-                          $"{backup.Products.Count} products, {backup.StockTransactions.Count} stock transactions, " +
-                          $"{backup.ActivityLogs.Count} activity logs.";
+                          $"Saved {backup.Products.Count} products, {backup.Categories.Count} categories, " +
+                          $"{backup.Suppliers.Count} suppliers, and {backup.StockTransactions.Count} transactions.";
                 return true;
             }
             catch (Exception ex)
