@@ -16,7 +16,7 @@ namespace InventoryManagementSystem.Database
     {
         public const int MaxFailedLoginAttempts = 5;
         public const int LockoutMinutes = 5;
-        public const int MinPasswordLength = 6;
+        public const int MinPasswordLength = PasswordPolicy.MinLength;
 
         public bool HasAdminAccount()
         {
@@ -251,6 +251,8 @@ namespace InventoryManagementSystem.Database
                     {
                         if (!r.Read())
                         {
+                            PasswordHasher.PerformDummyVerification(password);
+                            ActivityLogRepository.LogSafe("Failed Login", identifier, "Sign-in attempt with unrecognized username or email.");
                             errorMessage = "Invalid username/email or password.";
                             return false;
                         }
@@ -276,13 +278,17 @@ namespace InventoryManagementSystem.Database
 
                 if (!candidate.IsActive)
                 {
+                    PasswordHasher.PerformDummyVerification(password);
+                    ActivityLogRepository.LogSafe("Failed Login", candidate.Username, "Sign-in blocked because account is deactivated.");
                     errorMessage = "This account has been disabled by the Administrator.";
                     return false;
                 }
 
                 if (candidate.LockoutUntil.HasValue && candidate.LockoutUntil.Value > DateTime.Now)
                 {
+                    PasswordHasher.PerformDummyVerification(password);
                     int remainingMins = Math.Max(1, (int)Math.Ceiling((candidate.LockoutUntil.Value - DateTime.Now).TotalMinutes));
+                    ActivityLogRepository.LogSafe("Failed Login", candidate.Username, $"Sign-in blocked during active lockout ({remainingMins} min remaining).");
                     errorMessage = $"Account is temporarily locked due to repeated failed login attempts. Try again in {remainingMins} minute(s).";
                     return false;
                 }
@@ -309,12 +315,22 @@ namespace InventoryManagementSystem.Database
 
                     if (lockUntil.HasValue)
                     {
+                        ActivityLogRepository.LogSafe(
+                            "Account Locked",
+                            candidate.Username,
+                            $"Account locked for {LockoutMinutes} minutes after {nextAttempts} failed login attempts.");
                         errorMessage = $"Too many failed login attempts. This account is locked for {LockoutMinutes} minutes.";
                     }
                     else
                     {
                         int left = MaxFailedLoginAttempts - nextAttempts;
-                        errorMessage = $"Invalid username/email or password. ({left} attempt(s) remaining before temporary lockout.)";
+                        ActivityLogRepository.LogSafe(
+                            "Failed Login",
+                            candidate.Username,
+                            $"Incorrect password attempt #{nextAttempts} of {MaxFailedLoginAttempts}.");
+                        errorMessage = left <= 2
+                            ? $"Invalid username/email or password. ({left} attempt(s) left before {LockoutMinutes}-minute lockout.)"
+                            : "Invalid username/email or password.";
                     }
                     return false;
                 }
@@ -443,12 +459,9 @@ namespace InventoryManagementSystem.Database
             return true;
         }
 
-        public bool ResetUserPassword(int userId, string newPassword, string confirmPassword, out string message)
+        public bool UnlockUserAccount(int userId, out string message)
         {
-            SessionManager.RequireAdmin("reset user passwords");
-
-            if (!ValidatePassword(newPassword, confirmPassword, out message))
-                return false;
+            SessionManager.RequireAdmin("unlock user accounts");
 
             UserAccount? target = GetUserById(userId);
             if (target == null)
@@ -456,6 +469,73 @@ namespace InventoryManagementSystem.Database
                 message = "User account was not found.";
                 return false;
             }
+
+            using (SqlConnection conn = DbConnection.GetConnection())
+            using (SqlCommand cmd = new SqlCommand(@"
+                UPDATE dbo.Users
+                SET FailedLoginAttempts = 0,
+                    LockoutUntil = NULL
+                WHERE UserID = @UserID;", conn))
+            {
+                cmd.Parameters.AddWithValue("@UserID", userId);
+                conn.Open();
+                cmd.ExecuteNonQuery();
+            }
+
+            ActivityLogRepository.LogSafe("Account Unlocked", target.Username, "Administrator cleared lockout and reset failed login attempts.");
+            message = $"Account '{target.Username}' has been unlocked.";
+            return true;
+        }
+
+        public bool VerifyCurrentSessionPassword(string password, out string errorMessage)
+        {
+            errorMessage = string.Empty;
+            if (!SessionManager.IsAuthenticated || SessionManager.CurrentUser == null)
+            {
+                errorMessage = "Your session has expired. Please sign in again.";
+                return false;
+            }
+
+            int userId = SessionManager.CurrentUser.UserID;
+            using (SqlConnection conn = DbConnection.GetConnection())
+            using (SqlCommand cmd = new SqlCommand(
+                "SELECT PasswordHash, PasswordSalt, IsActive FROM dbo.Users WHERE UserID = @ID;", conn))
+            {
+                cmd.Parameters.AddWithValue("@ID", userId);
+                conn.Open();
+                using SqlDataReader r = cmd.ExecuteReader();
+                if (!r.Read() || !r.GetBoolean(2))
+                {
+                    errorMessage = "Current user account is no longer active.";
+                    return false;
+                }
+
+                string storedHash = r.GetString(0);
+                string storedSalt = r.GetString(1);
+                if (!PasswordHasher.VerifyPassword(password, storedHash, storedSalt))
+                {
+                    ActivityLogRepository.LogSafe("Failed Login", SessionManager.CurrentUser.Username, "Failed password re-authentication check on sensitive action.");
+                    errorMessage = "Incorrect password. Verification failed.";
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        public bool ResetUserPassword(int userId, string newPassword, string confirmPassword, out string message)
+        {
+            SessionManager.RequireAdmin("reset user passwords");
+
+            UserAccount? target = GetUserById(userId);
+            if (target == null)
+            {
+                message = "User account was not found.";
+                return false;
+            }
+
+            if (!ValidatePassword(newPassword, confirmPassword, out message, target.Username))
+                return false;
 
             var (hash, salt) = PasswordHasher.HashPassword(newPassword);
 
@@ -492,7 +572,7 @@ namespace InventoryManagementSystem.Database
                 return false;
             }
 
-            if (!ValidatePassword(newPassword, confirmPassword, out message))
+            if (!ValidatePassword(newPassword, confirmPassword, out message, SessionManager.CurrentUser!.Username))
                 return false;
 
             int userId = SessionManager.CurrentUser!.UserID;
@@ -521,6 +601,12 @@ namespace InventoryManagementSystem.Database
                 if (!PasswordHasher.VerifyPassword(currentPassword, storedHash, storedSalt))
                 {
                     message = "Current password is incorrect.";
+                    return false;
+                }
+
+                if (PasswordHasher.VerifyPassword(newPassword, storedHash, storedSalt))
+                {
+                    message = "Your new password must be different from your current password.";
                     return false;
                 }
 
@@ -686,26 +772,12 @@ namespace InventoryManagementSystem.Database
                 return false;
             }
 
-            return ValidatePassword(password, confirmPassword, out error);
+            return ValidatePassword(password, confirmPassword, out error, cleanUser);
         }
 
-        private static bool ValidatePassword(string password, string confirmPassword, out string error)
+        private static bool ValidatePassword(string password, string confirmPassword, out string error, string? username = null)
         {
-            error = string.Empty;
-
-            if (string.IsNullOrEmpty(password) || password.Length < MinPasswordLength)
-            {
-                error = $"Password must be at least {MinPasswordLength} characters long.";
-                return false;
-            }
-
-            if (!string.Equals(password, confirmPassword, StringComparison.Ordinal))
-            {
-                error = "Password and Confirm Password do not match.";
-                return false;
-            }
-
-            return true;
+            return PasswordPolicy.Validate(password, confirmPassword, out error, username);
         }
 
         private static bool IsValidEmail(string email)

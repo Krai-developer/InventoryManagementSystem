@@ -114,7 +114,7 @@ namespace InventoryManagementSystem.Forms
             };
             var lblBackupDesc = new Label
             {
-                Text = "Exports all Categories, Suppliers, Products, Stock Transactions, and Activity Logs into a verified .json backup file. The backup file is checked immediately after saving so you can safely archive or transfer it to another PC.",
+                Text = "Exports all Categories, Suppliers, Products, Stock Transactions, and Activity Logs into a SHA-256 tamper-signed .json file or an AES-256-GCM password-encrypted .imsbak archive.",
                 UseMnemonic = false,
                 Font = UITheme.FontRegular,
                 ForeColor = UITheme.TextSecondary,
@@ -125,9 +125,9 @@ namespace InventoryManagementSystem.Forms
             };
             var btnBackup = new GradientButton
             {
-                Text = "Create Backup (.json)...",
+                Text = "Create Backup (.imsbak / .json)...",
                 Location = new Point(22, 118),
-                Size = new Size(216, 38),
+                Size = new Size(242, 38),
                 CornerRadius = 10,
                 GradientStart = UITheme.ElectricBlue,
                 GradientEnd = UITheme.PrimaryBlue
@@ -136,12 +136,12 @@ namespace InventoryManagementSystem.Forms
 
             _lblBackupStatus = new Label
             {
-                Text = "No backup created in this session yet.",
+                Text = "Supports AES-256 encrypted (.imsbak) and SHA-256 signed (.json) backups.",
                 UseMnemonic = false,
                 Font = UITheme.FontSmall,
                 ForeColor = UITheme.TextMuted,
                 BackColor = Color.Transparent,
-                Location = new Point(252, 128),
+                Location = new Point(278, 128),
                 AutoSize = true
             };
 
@@ -216,7 +216,7 @@ namespace InventoryManagementSystem.Forms
             };
             var lblRestoreDesc = new Label
             {
-                Text = "Restores all inventory tables from a previously saved .json backup file. The file is validated before any changes are made, and the restore runs inside a protected database transaction so existing data is preserved if an error occurs.",
+                Text = "Restores inventory tables from a SHA-256 signed .json or AES-256 encrypted .imsbak backup. Requires Administrator password re-verification and validates integrity signatures before modifying data.",
                 UseMnemonic = false,
                 Font = UITheme.FontRegular,
                 ForeColor = UITheme.TextSecondary,
@@ -227,9 +227,9 @@ namespace InventoryManagementSystem.Forms
             };
             var btnRestore = new GradientButton
             {
-                Text = "Restore Backup (.json)...",
+                Text = "Restore Backup (.imsbak / .json)...",
                 Location = new Point(22, 120),
-                Size = new Size(216, 38),
+                Size = new Size(242, 38),
                 CornerRadius = 10,
                 GradientStart = Color.FromArgb(245, 158, 11),
                 GradientEnd = Color.FromArgb(180, 83, 9)
@@ -238,12 +238,12 @@ namespace InventoryManagementSystem.Forms
 
             _lblRestoreStatus = new Label
             {
-                Text = "Warning: Restoring replaces current inventory records with the selected backup.",
+                Text = "Protected by SHA-256 tamper verification + Admin password confirmation.",
                 UseMnemonic = false,
                 Font = UITheme.FontSmall,
                 ForeColor = UITheme.WarningAmber,
                 BackColor = Color.Transparent,
-                Location = new Point(252, 130),
+                Location = new Point(278, 130),
                 AutoSize = true
             };
 
@@ -253,13 +253,13 @@ namespace InventoryManagementSystem.Forms
             _restoreCard.Controls.Add(_lblRestoreStatus);
             root.Controls.Add(_restoreCard, 0, 2);
 
-            // 3. System & Database Diagnostics Card
+            // 3. System, Security & Database Diagnostics Card
             _systemCard = new GlassCardPanel
             {
                 Dock = DockStyle.Fill,
                 Margin = new Padding(0, 6, 0, 0),
                 Padding = new Padding(22, 16, 22, 16),
-                MinimumSize = new Size(0, 196)
+                MinimumSize = new Size(0, 228)
             };
 
             var sysStack = new FlowLayoutPanel
@@ -272,7 +272,7 @@ namespace InventoryManagementSystem.Forms
 
             var lblSystemHeader = new Label
             {
-                Text = "Database & System Information",
+                Text = "Security & Database Information",
                 UseMnemonic = false,
                 Font = UITheme.FontSectionHeader,
                 ForeColor = UITheme.TextPrimary,
@@ -294,7 +294,7 @@ namespace InventoryManagementSystem.Forms
 
             _lblDatabaseInfo = new Label
             {
-                Text = $"Database Name: {DbConnection.DatabaseName}  |  Storage Engine: Microsoft SQL Server (ADO.NET)",
+                Text = $"Database Name: {DbConnection.DatabaseName}  |  Security: PBKDF2-SHA256 + Single-Admin RBAC + AES-256 Backups",
                 UseMnemonic = false,
                 Font = UITheme.FontRegular,
                 ForeColor = UITheme.TextSecondary,
@@ -314,20 +314,81 @@ namespace InventoryManagementSystem.Forms
                 Margin = new Padding(0, 0, 0, 10)
             };
 
+            var actionRow = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                BackColor = Color.Transparent,
+                Margin = new Padding(0)
+            };
+
             var btnRefreshInfo = new Button
             {
                 Text = "Refresh Status",
-                Size = new Size(146, 34),
-                Margin = new Padding(0)
+                Size = new Size(146, 32),
+                Margin = new Padding(0, 0, 22, 0)
             };
             UITheme.StyleSecondaryButton(btnRefreshInfo);
             btnRefreshInfo.Click += (s, e) => RefreshData();
+
+            var lblIdleCaption = new Label
+            {
+                Text = "Auto-Lock Session on Inactivity:",
+                UseMnemonic = false,
+                Font = UITheme.FontBold,
+                ForeColor = UITheme.TextSecondary,
+                BackColor = Color.Transparent,
+                Margin = new Padding(0, 6, 8, 0),
+                AutoSize = true
+            };
+
+            var cboIdleTimeout = new ComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Size = new Size(156, 28),
+                Margin = new Padding(0, 2, 0, 0)
+            };
+            UITheme.StyleComboBox(cboIdleTimeout);
+            cboIdleTimeout.Items.AddRange(new object[]
+            {
+                "Off (Never)",
+                "5 minutes",
+                "10 minutes",
+                "15 minutes",
+                "30 minutes"
+            });
+            cboIdleTimeout.SelectedIndex = AppSettings.Current.IdleTimeoutMinutes switch
+            {
+                0 => 0,
+                5 => 1,
+                10 => 2,
+                30 => 4,
+                _ => 3
+            };
+            cboIdleTimeout.SelectedIndexChanged += (s, e) =>
+            {
+                AppSettings.Current.IdleTimeoutMinutes = cboIdleTimeout.SelectedIndex switch
+                {
+                    0 => 0,
+                    1 => 5,
+                    2 => 10,
+                    4 => 30,
+                    _ => 15
+                };
+                AppSettings.Save();
+            };
+
+            actionRow.Controls.Add(btnRefreshInfo);
+            actionRow.Controls.Add(lblIdleCaption);
+            actionRow.Controls.Add(cboIdleTimeout);
 
             sysStack.Controls.Add(lblSystemHeader);
             sysStack.Controls.Add(_lblServerInfo);
             sysStack.Controls.Add(_lblDatabaseInfo);
             sysStack.Controls.Add(_lblRecordCounts);
-            sysStack.Controls.Add(btnRefreshInfo);
+            sysStack.Controls.Add(actionRow);
             _systemCard.Controls.Add(sysStack);
             root.Controls.Add(_systemCard, 0, 3);
 
@@ -358,13 +419,22 @@ namespace InventoryManagementSystem.Forms
             using (SaveFileDialog sfd = new SaveFileDialog())
             {
                 sfd.Title = "Save Inventory Database Backup";
-                sfd.Filter = "Inventory Backup (*.json)|*.json";
-                sfd.FileName = $"InventoryBackup_{DateTime.Now:yyyyMMdd_HHmm}.json";
+                sfd.Filter = "Encrypted Backup - AES-256 (*.imsbak)|*.imsbak|Signed JSON Backup (*.json)|*.json";
+                sfd.FilterIndex = 1;
+                sfd.FileName = $"InventoryBackup_{DateTime.Now:yyyyMMdd_HHmm}.imsbak";
 
                 if (sfd.ShowDialog(this) != DialogResult.OK)
                     return;
 
-                bool ok = _backupService.CreateBackup(sfd.FileName, out string msg);
+                string? passphrase = null;
+                if (sfd.FileName.EndsWith(".imsbak", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!ConfirmPasswordDialog.PromptBackupPassphrase(FindForm(), creatingNewBackup: true, out string entered))
+                        return;
+                    passphrase = entered;
+                }
+
+                bool ok = _backupService.CreateBackup(sfd.FileName, out string msg, passphrase);
                 if (ok)
                 {
                     _lblBackupStatus.Text = $"Last backup saved & verified: {DateTime.Now:MMM dd, yyyy h:mm tt}";
@@ -386,21 +456,36 @@ namespace InventoryManagementSystem.Forms
             using (OpenFileDialog ofd = new OpenFileDialog())
             {
                 ofd.Title = "Select Inventory Backup File to Restore";
-                ofd.Filter = "Inventory Backup (*.json)|*.json";
+                ofd.Filter = "All Supported Backups (*.imsbak;*.json)|*.imsbak;*.json|Encrypted Backup (*.imsbak)|*.imsbak|Signed JSON Backup (*.json)|*.json";
 
                 if (ofd.ShowDialog(this) != DialogResult.OK)
                     return;
 
-                if (!_backupService.ValidateBackupFile(ofd.FileName, out InventoryBackupData? preview, out string error) || preview == null)
+                string? passphrase = null;
+                if (BackupService.IsEncryptedBackupFile(ofd.FileName))
                 {
-                    _lblRestoreStatus.Text = "Selected backup file is invalid. Existing data was not modified.";
+                    if (!ConfirmPasswordDialog.PromptBackupPassphrase(FindForm(), creatingNewBackup: false, out string entered))
+                        return;
+                    passphrase = entered;
+                }
+
+                if (!_backupService.ValidateBackupFile(ofd.FileName, out InventoryBackupData? preview, out string error, passphrase) || preview == null)
+                {
+                    _lblRestoreStatus.Text = "Selected backup file failed validation. Existing data was not modified.";
                     _lblRestoreStatus.ForeColor = UITheme.DangerRed;
-                    MessageBox.Show($"Cannot restore from this file:\n\n{error}", "Invalid Backup File", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show($"Cannot restore from this file:\n\n{error}", "Backup Verification Failed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
 
+                // Require live Administrator password re-authentication before overwriting database tables
+                if (!ConfirmPasswordDialog.VerifyCurrentUser(FindForm(), "restore and overwrite database records"))
+                {
+                    return;
+                }
+
+                string sigStatus = string.IsNullOrWhiteSpace(preview.IntegrityHash) ? "Legacy v1.0" : "SHA-256 Verified";
                 string confirmText =
-                    $"Backup file validated successfully.\n\n" +
+                    $"Backup file validated ({sigStatus}).\n\n" +
                     $"Exported At: {preview.ExportedAt:MMM dd, yyyy h:mm tt}\n" +
                     $"Categories: {preview.Categories.Count}\n" +
                     $"Suppliers: {preview.Suppliers.Count}\n" +
@@ -415,7 +500,7 @@ namespace InventoryManagementSystem.Forms
                     return;
                 }
 
-                bool ok = _backupService.RestoreBackup(ofd.FileName, out string msg);
+                bool ok = _backupService.RestoreBackup(ofd.FileName, out string msg, passphrase);
                 if (ok)
                 {
                     _lblRestoreStatus.Text = $"Data restored successfully on {DateTime.Now:MMM dd, yyyy h:mm tt}.";

@@ -103,6 +103,17 @@ namespace InventoryManagementSystem.Forms
             _cboAction.Items.AddRange(new object[]
             {
                 "ALL",
+                "User Login",
+                "User Logout",
+                "Failed Login",
+                "Account Locked",
+                "Account Unlocked",
+                "Session Timed Out",
+                "Password Changed",
+                "Password Reset",
+                "User Registered",
+                "Account Status Changed",
+                "User Deleted",
                 "Product Added",
                 "Product Updated",
                 "Product Deleted",
@@ -203,13 +214,29 @@ namespace InventoryManagementSystem.Forms
 
                 foreach (var log in logs)
                 {
-                    _dgvLogs.Rows.Add(
+                    int rowIdx = _dgvLogs.Rows.Add(
                         log.ActivityID,
                         log.ActivityDate.ToString("yyyy-MM-dd hh:mm tt"),
                         log.Action,
                         log.RelatedRecord,
                         string.IsNullOrWhiteSpace(log.PerformedBy) ? "System" : log.PerformedBy,
                         log.Details);
+
+                    if (log.Action.Contains("Locked", StringComparison.OrdinalIgnoreCase) ||
+                        log.Action.Contains("Deleted", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _dgvLogs.Rows[rowIdx].Cells["Action"].Style.ForeColor = Color.FromArgb(248, 113, 113);
+                    }
+                    else if (log.Action.Contains("Failed", StringComparison.OrdinalIgnoreCase) ||
+                             log.Action.Contains("Timed Out", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _dgvLogs.Rows[rowIdx].Cells["Action"].Style.ForeColor = Color.FromArgb(251, 191, 36);
+                    }
+                    else if (log.Action.Contains("Login", StringComparison.OrdinalIgnoreCase) ||
+                             log.Action.Contains("Unlocked", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _dgvLogs.Rows[rowIdx].Cells["Action"].Style.ForeColor = UITheme.TealGlow;
+                    }
                 }
 
                 _lblCount.Text = $"{logs.Count} event(s)";

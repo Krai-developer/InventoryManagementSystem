@@ -14,6 +14,7 @@ namespace InventoryManagementSystem.Database
         public bool AutoBackupOnClose { get; set; } = true;
         public int MaxRollingBackups { get; set; } = 5;
         public bool DarkMode { get; set; } = true;
+        public int IdleTimeoutMinutes { get; set; } = 15;
     }
 
     public static class AppSettings

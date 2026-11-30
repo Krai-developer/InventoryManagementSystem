@@ -36,7 +36,7 @@ namespace InventoryManagementSystem.Forms
         {
             Text = "Create Account — Inventory Pro";
             FormBorderStyle = FormBorderStyle.None;
-            Size = new Size(490, 650);
+            Size = new Size(490, 682);
             StartPosition = FormStartPosition.CenterParent;
             BackColor = UITheme.CanvasBg;
             Font = UITheme.FontRegular;
@@ -113,7 +113,7 @@ namespace InventoryManagementSystem.Forms
             var card = new GlassCardPanel
             {
                 Location = new Point(28, 92),
-                Size = new Size(Width - 56, 530),
+                Size = new Size(Width - 56, 558),
                 Padding = new Padding(26, 20, 26, 18)
             };
 
@@ -121,27 +121,31 @@ namespace InventoryManagementSystem.Forms
             int w = card.Width - 52;
             int y = 20;
 
-            card.Controls.Add(CreateFieldLabel("Full Name *", x, y)); y += 21;
+            card.Controls.Add(CreateFieldLabel("Full Name *", x, y)); y += 22;
             _txtFullName = new TextBox { Location = new Point(x, y), Size = new Size(w, 28), PlaceholderText = "e.g., Juan Dela Cruz" };
             UITheme.StyleTextBox(_txtFullName);
-            card.Controls.Add(_txtFullName); y += 40;
+            card.Controls.Add(_txtFullName); y += 39;
 
-            card.Controls.Add(CreateFieldLabel("Username *", x, y)); y += 21;
+            card.Controls.Add(CreateFieldLabel("Username *", x, y)); y += 22;
             _txtUsername = new TextBox { Location = new Point(x, y), Size = new Size(w, 28), PlaceholderText = "At least 3 characters, no spaces" };
             UITheme.StyleTextBox(_txtUsername);
-            card.Controls.Add(_txtUsername); y += 40;
+            card.Controls.Add(_txtUsername); y += 39;
 
-            card.Controls.Add(CreateFieldLabel("Email Address *", x, y)); y += 21;
+            card.Controls.Add(CreateFieldLabel("Email Address *", x, y)); y += 22;
             _txtEmail = new TextBox { Location = new Point(x, y), Size = new Size(w, 28), PlaceholderText = "name@example.com" };
             UITheme.StyleTextBox(_txtEmail);
-            card.Controls.Add(_txtEmail); y += 40;
+            card.Controls.Add(_txtEmail); y += 39;
 
-            card.Controls.Add(CreateFieldLabel("Password *", x, y)); y += 21;
-            _txtPassword = new TextBox { Location = new Point(x, y), Size = new Size(w, 28), UseSystemPasswordChar = true, PlaceholderText = "Minimum 6 characters" };
+            card.Controls.Add(CreateFieldLabel("Password *", x, y)); y += 22;
+            _txtPassword = new TextBox { Location = new Point(x, y), Size = new Size(w, 28), UseSystemPasswordChar = true, PlaceholderText = "8+ chars with A-Z, a-z, and 0-9" };
             UITheme.StyleTextBox(_txtPassword);
-            card.Controls.Add(_txtPassword); y += 40;
+            card.Controls.Add(_txtPassword); y += 32;
 
-            card.Controls.Add(CreateFieldLabel("Confirm Password *", x, y)); y += 21;
+            var pwdStrength = new PasswordStrengthMeter { Location = new Point(x, y), Size = new Size(w, 18) };
+            _txtPassword.TextChanged += (s, e) => pwdStrength.UpdatePassword(_txtPassword.Text);
+            card.Controls.Add(pwdStrength); y += 24;
+
+            card.Controls.Add(CreateFieldLabel("Confirm Password *", x, y)); y += 22;
             _txtConfirm = new TextBox { Location = new Point(x, y), Size = new Size(w, 28), UseSystemPasswordChar = true, PlaceholderText = "Re-enter your password" };
             UITheme.StyleTextBox(_txtConfirm);
             card.Controls.Add(_txtConfirm); y += 34;

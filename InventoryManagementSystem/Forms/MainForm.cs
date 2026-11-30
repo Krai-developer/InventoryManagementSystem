@@ -64,6 +64,9 @@ namespace InventoryManagementSystem.Forms
         private SettingsForm _settingsForm = null!;
         private UserProfileForm _userProfileForm = null!;
 
+        private readonly UserActivityMessageFilter _activityFilter = new UserActivityMessageFilter();
+        private readonly System.Windows.Forms.Timer _idleWatchdogTimer = new System.Windows.Forms.Timer { Interval = 5000 };
+
         public bool LoggedOut { get; private set; } = false;
 
         public MainForm(string dbStatusMessage)
@@ -86,8 +89,10 @@ namespace InventoryManagementSystem.Forms
             InitializeShellLayout();
             InitializeViews();
 
+            _idleWatchdogTimer.Tick += IdleWatchdogTimer_Tick;
             Load += MainForm_Load;
             FormClosing += MainForm_FormClosing;
+            FormClosed += MainForm_FormClosed;
         }
 
         // Allow resizing the frameless window from edges
@@ -213,9 +218,9 @@ namespace InventoryManagementSystem.Forms
 
             var mnuFile = CreateTopMenu("&File");
             mnuFile.DropDownItems.Add(CreateSubMenu("&Refresh View", (s, e) => RefreshActiveView(), Keys.F5));
-            mnuFile.DropDownItems.Add(CreateSubMenu("My &Profile", (s, e) => _btnNavProfile.PerformClick()));
+            mnuFile.DropDownItems.Add(CreateSubMenu("My &Profile", (s, e) => OpenProfileView()));
             mnuFile.DropDownItems.Add(new ToolStripSeparator());
-            mnuFile.DropDownItems.Add(CreateSubMenu("&Logout", (s, e) => PerformLogout()));
+            mnuFile.DropDownItems.Add(CreateSubMenu("&Lock / Sign Out Session", (s, e) => PerformLogout(), Keys.Control | Keys.L));
             mnuFile.DropDownItems.Add(CreateSubMenu("E&xit", (s, e) => Close(), Keys.Alt | Keys.F4));
 
             var mnuInventory = CreateTopMenu("&Inventory");
@@ -579,8 +584,58 @@ namespace InventoryManagementSystem.Forms
 
         private void MainForm_Load(object? sender, EventArgs e)
         {
+            Application.AddMessageFilter(_activityFilter);
+            SessionManager.TouchActivity();
+            _idleWatchdogTimer.Start();
+
             NavigateTo(_btnNavDashboard, _dashboardView);
             _dashboardView.RefreshDashboard();
+        }
+
+        private void MainForm_FormClosed(object? sender, FormClosedEventArgs e)
+        {
+            _idleWatchdogTimer.Stop();
+            _idleWatchdogTimer.Dispose();
+            Application.RemoveMessageFilter(_activityFilter);
+        }
+
+        private void IdleWatchdogTimer_Tick(object? sender, EventArgs e)
+        {
+            if (LoggedOut || !SessionManager.IsAuthenticated)
+                return;
+
+            int timeoutMins = AppSettings.Current.IdleTimeoutMinutes;
+            if (timeoutMins <= 0)
+                return;
+
+            if (SessionManager.IdleDuration.TotalMinutes >= timeoutMins)
+            {
+                _idleWatchdogTimer.Stop();
+
+                string username = SessionManager.CurrentUser?.Username ?? "Unknown";
+                ActivityLogRepository.LogSafe(
+                    "Session Timed Out",
+                    username,
+                    $"Session automatically locked after {timeoutMins} minute(s) of inactivity.");
+
+                // Close any owned modal dialogs safely before signing out
+                foreach (Form owned in OwnedForms)
+                {
+                    try { owned.Close(); } catch { }
+                }
+
+                SessionManager.Logout();
+                _contentHostPanel.Controls.Clear();
+                LoggedOut = true;
+
+                MessageBox.Show(
+                    $"For your security, your session was automatically signed out after {timeoutMins} minute(s) of inactivity.\n\nPlease sign in again to continue.",
+                    "Session Timed Out",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+
+                Close();
+            }
         }
 
         private void MainForm_FormClosing(object? sender, FormClosingEventArgs e)
@@ -624,12 +679,20 @@ namespace InventoryManagementSystem.Forms
 
         public void PerformLogout()
         {
+            _idleWatchdogTimer.Stop();
             string username = SessionManager.CurrentUser?.Username ?? "Unknown";
             ActivityLogRepository.LogSafe("User Logout", username, "Signed out of session.");
             SessionManager.Logout();
             _contentHostPanel.Controls.Clear();
             LoggedOut = true;
             Close();
+        }
+
+        private void OpenProfileView()
+        {
+            GradientButton targetBtn = SessionManager.IsAdmin ? (_activeNavButton ?? _btnNavDashboard) : _btnNavProfile;
+            NavigateTo(targetBtn, _userProfileForm);
+            _userProfileForm.RefreshData();
         }
 
         private void OpenStockView(string mode, int preselectedProductId)
@@ -739,12 +802,45 @@ namespace InventoryManagementSystem.Forms
                 "Inventory Pro — Inventory and Stock Management System\n\n" +
                 "Platform: C# Windows Forms (.NET 9.0)\n" +
                 "Database: Microsoft SQL Server (ADO.NET)\n" +
-                "Features: Product Management, Categories, Suppliers,\n" +
-                "Stock-In / Stock-Out, Low-Stock Alerts, 7 Reports & CSV Export,\n" +
-                "Activity History, and Verified Database Backup & Restore.",
+                "Security: PBKDF2-SHA256 Auth, Single-Admin RBAC, Idle Auto-Lock,\n" +
+                "Admin Re-Auth Gates, SHA-256 Signed & AES-256 Encrypted Backups.\n" +
+                "Features: Products, Categories, Suppliers, Stock-In / Stock-Out,\n" +
+                "Low-Stock Alerts, 7 Reports + CSV/PDF, and Activity Audit Trail.",
                 "About Inventory Pro",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
+        }
+
+        private sealed class UserActivityMessageFilter : IMessageFilter
+        {
+            private Point _lastMousePos;
+
+            public bool PreFilterMessage(ref Message m)
+            {
+                const int WM_MOUSEMOVE = 0x0200;
+                const int WM_LBUTTONDOWN = 0x0201;
+                const int WM_RBUTTONDOWN = 0x0204;
+                const int WM_MOUSEWHEEL = 0x020A;
+                const int WM_KEYDOWN = 0x0100;
+                const int WM_SYSKEYDOWN = 0x0104;
+
+                if (m.Msg == WM_LBUTTONDOWN || m.Msg == WM_RBUTTONDOWN ||
+                    m.Msg == WM_MOUSEWHEEL || m.Msg == WM_KEYDOWN || m.Msg == WM_SYSKEYDOWN)
+                {
+                    SessionManager.TouchActivity();
+                }
+                else if (m.Msg == WM_MOUSEMOVE)
+                {
+                    Point cur = Cursor.Position;
+                    if (cur != _lastMousePos)
+                    {
+                        _lastMousePos = cur;
+                        SessionManager.TouchActivity();
+                    }
+                }
+
+                return false;
+            }
         }
     }
 }

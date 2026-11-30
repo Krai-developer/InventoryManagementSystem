@@ -29,6 +29,7 @@ namespace InventoryManagementSystem.Forms
         private Label _lblSelMeta = null!;
         private Label _lblSelDates = null!;
         private GradientButton _btnToggleStatus = null!;
+        private Button _btnUnlockUser = null!;
         private Button _btnDeleteUser = null!;
 
         private TextBox _txtNewPassword = null!;
@@ -227,22 +228,34 @@ namespace InventoryManagementSystem.Forms
             _btnToggleStatus = new GradientButton
             {
                 Text = "Deactivate Account",
-                Size = new Size(w, 36),
+                Size = new Size(w, 34),
                 CornerRadius = 9,
                 GradientStart = Color.FromArgb(245, 158, 11),
                 GradientEnd = Color.FromArgb(180, 83, 9),
                 Enabled = false,
-                Margin = new Padding(0, 0, 0, 8)
+                Margin = new Padding(0, 0, 0, 6)
             };
             _btnToggleStatus.Click += BtnToggleStatus_Click;
             stack.Controls.Add(_btnToggleStatus);
 
+            _btnUnlockUser = new Button
+            {
+                Text = "Unlock Account / Clear Attempts",
+                Size = new Size(w, 32),
+                Enabled = false,
+                Margin = new Padding(0, 0, 0, 6)
+            };
+            UITheme.StyleSecondaryButton(_btnUnlockUser);
+            _btnUnlockUser.ForeColor = UITheme.TealGlow;
+            _btnUnlockUser.Click += BtnUnlockUser_Click;
+            stack.Controls.Add(_btnUnlockUser);
+
             _btnDeleteUser = new Button
             {
                 Text = "Delete User Account",
-                Size = new Size(w, 34),
+                Size = new Size(w, 32),
                 Enabled = false,
-                Margin = new Padding(0, 0, 0, 16)
+                Margin = new Padding(0, 0, 0, 14)
             };
             UITheme.StyleSecondaryButton(_btnDeleteUser);
             _btnDeleteUser.ForeColor = Color.FromArgb(248, 113, 113);
@@ -257,7 +270,7 @@ namespace InventoryManagementSystem.Forms
                 ForeColor = UITheme.TextPrimary,
                 BackColor = Color.Transparent,
                 AutoSize = true,
-                Margin = new Padding(0, 0, 0, 8)
+                Margin = new Padding(0, 0, 0, 6)
             });
 
             stack.Controls.Add(new Label
@@ -275,11 +288,19 @@ namespace InventoryManagementSystem.Forms
             {
                 Size = new Size(w, 28),
                 UseSystemPasswordChar = true,
-                PlaceholderText = "Minimum 6 characters",
-                Margin = new Padding(0, 0, 0, 10)
+                PlaceholderText = "8+ chars with A-Z, a-z, and 0-9",
+                Margin = new Padding(0, 0, 0, 4)
             };
             UITheme.StyleTextBox(_txtNewPassword);
             stack.Controls.Add(_txtNewPassword);
+
+            var pwdStrength = new PasswordStrengthMeter
+            {
+                Size = new Size(w, 18),
+                Margin = new Padding(0, 0, 0, 6)
+            };
+            _txtNewPassword.TextChanged += (s, e) => pwdStrength.UpdatePassword(_txtNewPassword.Text);
+            stack.Controls.Add(pwdStrength);
 
             stack.Controls.Add(new Label
             {
@@ -403,6 +424,7 @@ namespace InventoryManagementSystem.Forms
                 _lblSelMeta.Text = "Click any row in the table to inspect registration details and manage account access.";
                 _lblSelDates.Text = string.Empty;
                 _btnToggleStatus.Enabled = false;
+                _btnUnlockUser.Enabled = false;
                 _btnDeleteUser.Enabled = false;
                 _btnResetPassword.Enabled = false;
                 return;
@@ -424,10 +446,29 @@ namespace InventoryManagementSystem.Forms
                 $"Failed Login Attempts: {_selectedUser.FailedLoginAttempts}";
 
             bool isAdminRow = _selectedUser.IsAdmin;
+            bool canUnlock = _selectedUser.AccountStatus == "Locked" || _selectedUser.FailedLoginAttempts > 0;
             _btnToggleStatus.Enabled = !isAdminRow;
             _btnToggleStatus.Text = _selectedUser.IsActive ? "Deactivate Account" : "Activate Account";
+            _btnUnlockUser.Enabled = canUnlock;
             _btnDeleteUser.Enabled = !isAdminRow;
             _btnResetPassword.Enabled = true;
+        }
+
+        private void BtnUnlockUser_Click(object? sender, EventArgs e)
+        {
+            if (_selectedUser == null) return;
+
+            try
+            {
+                bool ok = _userRepo.UnlockUserAccount(_selectedUser.UserID, out string msg);
+                MessageBox.Show(msg, ok ? "Account Unlocked" : "Unlock Error",
+                    MessageBoxButtons.OK, ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                if (ok) LoadUsers();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "Access Denied", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
         private void BtnToggleStatus_Click(object? sender, EventArgs e)
@@ -493,6 +534,11 @@ namespace InventoryManagementSystem.Forms
         {
             if (_selectedUser == null) return;
 
+            if (!ConfirmPasswordDialog.VerifyCurrentUser(FindForm(), $"permanently delete user '{_selectedUser.Username}'"))
+            {
+                return;
+            }
+
             if (MessageBox.Show(
                 $"Permanently delete user account '{_selectedUser.Username}' ({_selectedUser.FullName})?",
                 "Confirm Delete User",
@@ -518,6 +564,8 @@ namespace InventoryManagementSystem.Forms
         public void ApplyTheme()
         {
             UITheme.ApplyThemeRecursive(this);
+            _btnUnlockUser.ForeColor = UITheme.TealGlow;
+            _btnDeleteUser.ForeColor = Color.FromArgb(248, 113, 113);
             Invalidate(true);
         }
     }

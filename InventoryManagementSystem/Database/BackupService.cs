@@ -2,17 +2,29 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using InventoryManagementSystem.Security;
 
 namespace InventoryManagementSystem.Database
 {
+    public class EncryptedBackupEnvelope
+    {
+        public string EnvelopeFormat { get; set; } = "IMS-AES256-GCM-V1";
+        public string SaltBase64 { get; set; } = string.Empty;
+        public string NonceBase64 { get; set; } = string.Empty;
+        public string TagBase64 { get; set; } = string.Empty;
+        public string CiphertextBase64 { get; set; } = string.Empty;
+    }
+
     public class InventoryBackupData
     {
-        public string FormatVersion { get; set; } = "1.0";
+        public string FormatVersion { get; set; } = "2.0";
         public string ApplicationName { get; set; } = "InventoryManagementSystem";
         public DateTime ExportedAt { get; set; } = DateTime.Now;
+        public string? IntegrityHash { get; set; }
         public List<CategoryBackupRow> Categories { get; set; } = new List<CategoryBackupRow>();
         public List<SupplierBackupRow> Suppliers { get; set; } = new List<SupplierBackupRow>();
         public List<ProductBackupRow> Products { get; set; } = new List<ProductBackupRow>();
@@ -69,6 +81,7 @@ namespace InventoryManagementSystem.Database
         public int NewStock { get; set; }
         public string? ReferenceNo { get; set; }
         public string? Remarks { get; set; }
+        public string? PerformedBy { get; set; }
         public DateTime TransactionDate { get; set; }
     }
 
@@ -78,22 +91,57 @@ namespace InventoryManagementSystem.Database
         public string Action { get; set; } = string.Empty;
         public string RelatedRecord { get; set; } = string.Empty;
         public string? Details { get; set; }
+        public string? PerformedBy { get; set; }
         public DateTime ActivityDate { get; set; }
     }
 
     /// <summary>
-    /// Handles full database backup, integrity verification, and ACID-protected restore
-    /// for all InventoryManagementDB tables.
+    /// Handles full database backup, SHA-256 tamper-detection verification, optional AES-256-GCM
+    /// authenticated encryption (.imsbak), and ACID-protected restore for InventoryManagementDB.
     /// </summary>
     public class BackupService
     {
+        private const int AesKeySizeBytes = 32;      // AES-256
+        private const int AesSaltSizeBytes = 16;     // 128-bit salt
+        private const int AesNonceSizeBytes = 12;    // 96-bit GCM nonce
+        private const int AesTagSizeBytes = 16;      // 128-bit authentication tag
+        private const int KdfIterations = 120_000;
+
         private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions
         {
             WriteIndented = true,
             PropertyNameCaseInsensitive = true
         };
 
-        public bool CreateBackup(string filePath, out string message)
+        private static readonly JsonSerializerOptions CanonicalHashJsonOptions = new JsonSerializerOptions
+        {
+            WriteIndented = false,
+            PropertyNameCaseInsensitive = false
+        };
+
+        public static bool IsEncryptedBackupFile(string filePath)
+        {
+            if (string.IsNullOrWhiteSpace(filePath))
+                return false;
+
+            if (filePath.EndsWith(".imsbak", StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            if (!File.Exists(filePath))
+                return false;
+
+            try
+            {
+                string head = File.ReadAllText(filePath);
+                return head.Contains("\"IMS-AES256-GCM-V1\"", StringComparison.Ordinal);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public bool CreateBackup(string filePath, out string message, string? encryptionPassphrase = null)
         {
             SessionManager.RequireAdmin("create database backups");
 
@@ -113,11 +161,21 @@ namespace InventoryManagementSystem.Database
                     Directory.CreateDirectory(dir);
                 }
 
-                string json = JsonSerializer.Serialize(backup, JsonOptions);
-                File.WriteAllText(filePath, json);
+                string plainJson = JsonSerializer.Serialize(backup, JsonOptions);
+                bool isEncrypted = !string.IsNullOrEmpty(encryptionPassphrase);
 
-                // Verify the created backup file immediately after writing
-                if (!ValidateBackupFile(filePath, out InventoryBackupData? verified, out string verifyErr) || verified == null)
+                if (isEncrypted)
+                {
+                    string envelopeJson = EncryptPayload(plainJson, encryptionPassphrase!);
+                    File.WriteAllText(filePath, envelopeJson);
+                }
+                else
+                {
+                    File.WriteAllText(filePath, plainJson);
+                }
+
+                // Immediately verify written archive (including AES-256 decryption & SHA-256 integrity hash)
+                if (!ValidateBackupFile(filePath, out InventoryBackupData? verified, out string verifyErr, encryptionPassphrase) || verified == null)
                 {
                     message = $"Backup file was written but failed verification: {verifyErr}";
                     return false;
@@ -133,12 +191,13 @@ namespace InventoryManagementSystem.Database
                     return false;
                 }
 
+                string modeLabel = isEncrypted ? "AES-256 Encrypted + SHA-256 Signed" : "SHA-256 Signed";
                 ActivityLogRepository.LogSafe(
                     "Backup Created",
                     Path.GetFileName(filePath),
-                    $"Exported {backup.Products.Count} products, {backup.Categories.Count} categories, {backup.Suppliers.Count} suppliers, {backup.StockTransactions.Count} transactions.");
+                    $"[{modeLabel}] Exported {backup.Products.Count} products, {backup.Categories.Count} categories, {backup.Suppliers.Count} suppliers, {backup.StockTransactions.Count} transactions.");
 
-                message = $"Backup created and verified successfully.\n" +
+                message = $"Backup created and verified successfully ({modeLabel}).\n" +
                           $"File: {filePath}\n" +
                           $"Records: {backup.Categories.Count} categories, {backup.Suppliers.Count} suppliers, " +
                           $"{backup.Products.Count} products, {backup.StockTransactions.Count} stock transactions, " +
@@ -153,8 +212,8 @@ namespace InventoryManagementSystem.Database
         }
 
         /// <summary>
-        /// Creates a silent rolling automatic backup in Documents\InventoryPro\Backups\
-        /// and keeps only the N most recent AutoBackup_*.json files.
+        /// Creates a silent SHA-256 signed rolling automatic backup on application exit
+        /// and retains only the N most recent AutoBackup_*.json files.
         /// </summary>
         public bool CreateRollingAutoBackup(out string savedFilePath)
         {
@@ -171,7 +230,6 @@ namespace InventoryManagementSystem.Database
                 string json = JsonSerializer.Serialize(backup, JsonOptions);
                 File.WriteAllText(savedFilePath, json);
 
-                // Prune older rolling backups beyond MaxRollingBackups
                 int keep = Math.Max(1, AppSettings.Current.MaxRollingBackups);
                 var existing = new DirectoryInfo(folder)
                     .GetFiles("AutoBackup_*.json")
@@ -191,7 +249,11 @@ namespace InventoryManagementSystem.Database
             }
         }
 
-        public bool ValidateBackupFile(string filePath, out InventoryBackupData? data, out string errorMessage)
+        public bool ValidateBackupFile(
+            string filePath,
+            out InventoryBackupData? data,
+            out string errorMessage,
+            string? decryptionPassphrase = null)
         {
             data = null;
             errorMessage = string.Empty;
@@ -211,11 +273,27 @@ namespace InventoryManagementSystem.Database
                     return false;
                 }
 
-                string json = File.ReadAllText(filePath);
+                string rawText = File.ReadAllText(filePath);
+                string json = rawText;
+
+                if (rawText.Contains("\"IMS-AES256-GCM-V1\"", StringComparison.Ordinal))
+                {
+                    if (string.IsNullOrEmpty(decryptionPassphrase))
+                    {
+                        errorMessage = "This backup file is AES-256 encrypted. Please provide its decryption passphrase.";
+                        return false;
+                    }
+
+                    if (!TryDecryptPayload(rawText, decryptionPassphrase, out json, out errorMessage))
+                    {
+                        return false;
+                    }
+                }
+
                 InventoryBackupData? parsed = JsonSerializer.Deserialize<InventoryBackupData>(json, JsonOptions);
                 if (parsed == null)
                 {
-                    errorMessage = "Backup file could not be parsed as valid inventory backup JSON.";
+                    errorMessage = "Backup file could not be parsed as valid inventory backup data.";
                     return false;
                 }
 
@@ -230,6 +308,26 @@ namespace InventoryManagementSystem.Database
                     parsed.StockTransactions == null || parsed.ActivityLogs == null)
                 {
                     errorMessage = "Backup file is missing one or more required data sections.";
+                    return false;
+                }
+
+                // Verify cryptographic SHA-256 tamper-detection signature (present on FormatVersion >= 2.0)
+                if (!string.IsNullOrWhiteSpace(parsed.IntegrityHash))
+                {
+                    string expectedHex = ComputeCanonicalHash(parsed);
+                    byte[] actualBytes = Encoding.ASCII.GetBytes(parsed.IntegrityHash.Trim().ToUpperInvariant());
+                    byte[] expectedBytes = Encoding.ASCII.GetBytes(expectedHex.ToUpperInvariant());
+
+                    if (actualBytes.Length != expectedBytes.Length ||
+                        !CryptographicOperations.FixedTimeEquals(actualBytes, expectedBytes))
+                    {
+                        errorMessage = "Backup integrity signature mismatch (SHA-256). The backup file has been modified or corrupted.";
+                        return false;
+                    }
+                }
+                else if (!string.Equals(parsed.FormatVersion, "1.0", StringComparison.Ordinal))
+                {
+                    errorMessage = "Backup file is missing its required SHA-256 integrity signature.";
                     return false;
                 }
 
@@ -273,14 +371,14 @@ namespace InventoryManagementSystem.Database
                         errorMessage = $"Backup integrity error: Stock transaction #{tx.TransactionID} references missing SupplierID {tx.SupplierID.Value}.";
                         return false;
                     }
-                    if (tx.TransactionType != "IN" && tx.TransactionType != "OUT")
+                    if (tx.TransactionType != "IN" && tx.TransactionType != "OUT" && tx.TransactionType != "ADJUST")
                     {
                         errorMessage = $"Backup integrity error: Stock transaction #{tx.TransactionID} has invalid type '{tx.TransactionType}'.";
                         return false;
                     }
-                    if (tx.Quantity <= 0)
+                    if (tx.TransactionType == "ADJUST" ? tx.Quantity < 0 : tx.Quantity <= 0)
                     {
-                        errorMessage = $"Backup integrity error: Stock transaction #{tx.TransactionID} has non-positive quantity.";
+                        errorMessage = $"Backup integrity error: Stock transaction #{tx.TransactionID} has invalid quantity.";
                         return false;
                     }
                 }
@@ -290,7 +388,7 @@ namespace InventoryManagementSystem.Database
             }
             catch (JsonException jex)
             {
-                errorMessage = $"Invalid JSON format in backup file: {jex.Message}";
+                errorMessage = $"Invalid format in backup file: {jex.Message}";
                 return false;
             }
             catch (Exception ex)
@@ -300,11 +398,11 @@ namespace InventoryManagementSystem.Database
             }
         }
 
-        public bool RestoreBackup(string filePath, out string message)
+        public bool RestoreBackup(string filePath, out string message, string? decryptionPassphrase = null)
         {
             SessionManager.RequireAdmin("restore database backups");
 
-            if (!ValidateBackupFile(filePath, out InventoryBackupData? backup, out string error) || backup == null)
+            if (!ValidateBackupFile(filePath, out InventoryBackupData? backup, out string error, decryptionPassphrase) || backup == null)
             {
                 message = $"Restore aborted. {error}";
                 return false;
@@ -317,14 +415,12 @@ namespace InventoryManagementSystem.Database
                 {
                     try
                     {
-                        // 1. Clear existing tables in FK-safe order
                         ExecuteNonQuery(conn, tx, "DELETE FROM dbo.StockTransactions;");
                         ExecuteNonQuery(conn, tx, "DELETE FROM dbo.Products;");
                         ExecuteNonQuery(conn, tx, "DELETE FROM dbo.Suppliers;");
                         ExecuteNonQuery(conn, tx, "DELETE FROM dbo.Categories;");
                         ExecuteNonQuery(conn, tx, "DELETE FROM dbo.ActivityLogs;");
 
-                        // 2. Restore Categories
                         if (backup.Categories.Count > 0)
                         {
                             ExecuteNonQuery(conn, tx, "SET IDENTITY_INSERT dbo.Categories ON;");
@@ -344,7 +440,6 @@ namespace InventoryManagementSystem.Database
                             ExecuteNonQuery(conn, tx, "SET IDENTITY_INSERT dbo.Categories OFF;");
                         }
 
-                        // 3. Restore Suppliers
                         if (backup.Suppliers.Count > 0)
                         {
                             ExecuteNonQuery(conn, tx, "SET IDENTITY_INSERT dbo.Suppliers ON;");
@@ -367,7 +462,6 @@ namespace InventoryManagementSystem.Database
                             ExecuteNonQuery(conn, tx, "SET IDENTITY_INSERT dbo.Suppliers OFF;");
                         }
 
-                        // 4. Restore Products
                         if (backup.Products.Count > 0)
                         {
                             ExecuteNonQuery(conn, tx, "SET IDENTITY_INSERT dbo.Products ON;");
@@ -398,15 +492,14 @@ namespace InventoryManagementSystem.Database
                             ExecuteNonQuery(conn, tx, "SET IDENTITY_INSERT dbo.Products OFF;");
                         }
 
-                        // 5. Restore StockTransactions
                         if (backup.StockTransactions.Count > 0)
                         {
                             ExecuteNonQuery(conn, tx, "SET IDENTITY_INSERT dbo.StockTransactions ON;");
                             foreach (var st in backup.StockTransactions)
                             {
                                 using (SqlCommand cmd = new SqlCommand(@"
-                                    INSERT INTO dbo.StockTransactions (TransactionID, ProductID, SupplierID, TransactionType, Quantity, PreviousStock, NewStock, ReferenceNo, Remarks, TransactionDate)
-                                    VALUES (@TransactionID, @ProductID, @SupplierID, @TransactionType, @Quantity, @PreviousStock, @NewStock, @ReferenceNo, @Remarks, @TransactionDate);", conn, tx))
+                                    INSERT INTO dbo.StockTransactions (TransactionID, ProductID, SupplierID, TransactionType, Quantity, PreviousStock, NewStock, ReferenceNo, Remarks, PerformedBy, TransactionDate)
+                                    VALUES (@TransactionID, @ProductID, @SupplierID, @TransactionType, @Quantity, @PreviousStock, @NewStock, @ReferenceNo, @Remarks, @PerformedBy, @TransactionDate);", conn, tx))
                                 {
                                     cmd.Parameters.AddWithValue("@TransactionID", st.TransactionID);
                                     cmd.Parameters.AddWithValue("@ProductID", st.ProductID);
@@ -417,6 +510,7 @@ namespace InventoryManagementSystem.Database
                                     cmd.Parameters.AddWithValue("@NewStock", st.NewStock);
                                     cmd.Parameters.AddWithValue("@ReferenceNo", (object?)st.ReferenceNo ?? DBNull.Value);
                                     cmd.Parameters.AddWithValue("@Remarks", (object?)st.Remarks ?? DBNull.Value);
+                                    cmd.Parameters.AddWithValue("@PerformedBy", (object?)st.PerformedBy ?? DBNull.Value);
                                     cmd.Parameters.AddWithValue("@TransactionDate", st.TransactionDate);
                                     cmd.ExecuteNonQuery();
                                 }
@@ -424,20 +518,20 @@ namespace InventoryManagementSystem.Database
                             ExecuteNonQuery(conn, tx, "SET IDENTITY_INSERT dbo.StockTransactions OFF;");
                         }
 
-                        // 6. Restore ActivityLogs
                         if (backup.ActivityLogs.Count > 0)
                         {
                             ExecuteNonQuery(conn, tx, "SET IDENTITY_INSERT dbo.ActivityLogs ON;");
                             foreach (var al in backup.ActivityLogs)
                             {
                                 using (SqlCommand cmd = new SqlCommand(@"
-                                    INSERT INTO dbo.ActivityLogs (ActivityID, Action, RelatedRecord, Details, ActivityDate)
-                                    VALUES (@ActivityID, @Action, @RelatedRecord, @Details, @ActivityDate);", conn, tx))
+                                    INSERT INTO dbo.ActivityLogs (ActivityID, Action, RelatedRecord, Details, PerformedBy, ActivityDate)
+                                    VALUES (@ActivityID, @Action, @RelatedRecord, @Details, @PerformedBy, @ActivityDate);", conn, tx))
                                 {
                                     cmd.Parameters.AddWithValue("@ActivityID", al.ActivityID);
                                     cmd.Parameters.AddWithValue("@Action", al.Action);
                                     cmd.Parameters.AddWithValue("@RelatedRecord", al.RelatedRecord);
                                     cmd.Parameters.AddWithValue("@Details", (object?)al.Details ?? DBNull.Value);
+                                    cmd.Parameters.AddWithValue("@PerformedBy", (object?)al.PerformedBy ?? DBNull.Value);
                                     cmd.Parameters.AddWithValue("@ActivityDate", al.ActivityDate);
                                     cmd.ExecuteNonQuery();
                                 }
@@ -445,7 +539,6 @@ namespace InventoryManagementSystem.Database
                             ExecuteNonQuery(conn, tx, "SET IDENTITY_INSERT dbo.ActivityLogs OFF;");
                         }
 
-                        // 7. Reseed identities so future inserts continue cleanly
                         ReseedTable(conn, tx, "dbo.Categories", backup.Categories.Count > 0 ? backup.Categories.Max(x => x.CategoryID) : 0);
                         ReseedTable(conn, tx, "dbo.Suppliers", backup.Suppliers.Count > 0 ? backup.Suppliers.Max(x => x.SupplierID) : 0);
                         ReseedTable(conn, tx, "dbo.Products", backup.Products.Count > 0 ? backup.Products.Max(x => x.ProductID) : 0);
@@ -479,7 +572,7 @@ namespace InventoryManagementSystem.Database
         {
             var data = new InventoryBackupData
             {
-                FormatVersion = "1.0",
+                FormatVersion = "2.0",
                 ApplicationName = "InventoryManagementSystem",
                 ExportedAt = DateTime.Now
             };
@@ -548,7 +641,7 @@ namespace InventoryManagementSystem.Database
                     }
                 }
 
-                using (SqlCommand cmd = new SqlCommand("SELECT TransactionID, ProductID, SupplierID, TransactionType, Quantity, PreviousStock, NewStock, ReferenceNo, Remarks, TransactionDate FROM dbo.StockTransactions ORDER BY TransactionID;", conn))
+                using (SqlCommand cmd = new SqlCommand("SELECT TransactionID, ProductID, SupplierID, TransactionType, Quantity, PreviousStock, NewStock, ReferenceNo, Remarks, PerformedBy, TransactionDate FROM dbo.StockTransactions ORDER BY TransactionID;", conn))
                 using (SqlDataReader r = cmd.ExecuteReader())
                 {
                     while (r.Read())
@@ -564,12 +657,13 @@ namespace InventoryManagementSystem.Database
                             NewStock = r.GetInt32(6),
                             ReferenceNo = r.IsDBNull(7) ? null : r.GetString(7),
                             Remarks = r.IsDBNull(8) ? null : r.GetString(8),
-                            TransactionDate = r.GetDateTime(9)
+                            PerformedBy = r.IsDBNull(9) ? null : r.GetString(9),
+                            TransactionDate = r.GetDateTime(10)
                         });
                     }
                 }
 
-                using (SqlCommand cmd = new SqlCommand("SELECT ActivityID, Action, RelatedRecord, Details, ActivityDate FROM dbo.ActivityLogs ORDER BY ActivityID;", conn))
+                using (SqlCommand cmd = new SqlCommand("SELECT ActivityID, Action, RelatedRecord, Details, PerformedBy, ActivityDate FROM dbo.ActivityLogs ORDER BY ActivityID;", conn))
                 using (SqlDataReader r = cmd.ExecuteReader())
                 {
                     while (r.Read())
@@ -580,13 +674,113 @@ namespace InventoryManagementSystem.Database
                             Action = r.GetString(1),
                             RelatedRecord = r.GetString(2),
                             Details = r.IsDBNull(3) ? null : r.GetString(3),
-                            ActivityDate = r.GetDateTime(4)
+                            PerformedBy = r.IsDBNull(4) ? null : r.GetString(4),
+                            ActivityDate = r.GetDateTime(5)
                         });
                     }
                 }
             }
 
+            data.IntegrityHash = ComputeCanonicalHash(data);
             return data;
+        }
+
+        private static string ComputeCanonicalHash(InventoryBackupData source)
+        {
+            var payload = new
+            {
+                source.ApplicationName,
+                source.FormatVersion,
+                source.Categories,
+                source.Suppliers,
+                source.Products,
+                source.StockTransactions,
+                source.ActivityLogs
+            };
+
+            byte[] utf8 = JsonSerializer.SerializeToUtf8Bytes(payload, CanonicalHashJsonOptions);
+            byte[] digest = SHA256.HashData(utf8);
+            return Convert.ToHexString(digest);
+        }
+
+        private static string EncryptPayload(string plainJson, string passphrase)
+        {
+            byte[] salt = RandomNumberGenerator.GetBytes(AesSaltSizeBytes);
+            byte[] nonce = RandomNumberGenerator.GetBytes(AesNonceSizeBytes);
+            byte[] key = Rfc2898DeriveBytes.Pbkdf2(passphrase, salt, KdfIterations, HashAlgorithmName.SHA256, AesKeySizeBytes);
+
+            byte[] plaintext = Encoding.UTF8.GetBytes(plainJson);
+            byte[] ciphertext = new byte[plaintext.Length];
+            byte[] tag = new byte[AesTagSizeBytes];
+
+            using (var aes = new AesGcm(key, AesTagSizeBytes))
+            {
+                aes.Encrypt(nonce, plaintext, ciphertext, tag);
+            }
+
+            CryptographicOperations.ZeroMemory(key);
+
+            var env = new EncryptedBackupEnvelope
+            {
+                EnvelopeFormat = "IMS-AES256-GCM-V1",
+                SaltBase64 = Convert.ToBase64String(salt),
+                NonceBase64 = Convert.ToBase64String(nonce),
+                TagBase64 = Convert.ToBase64String(tag),
+                CiphertextBase64 = Convert.ToBase64String(ciphertext)
+            };
+
+            return JsonSerializer.Serialize(env, JsonOptions);
+        }
+
+        private static bool TryDecryptPayload(string envelopeJson, string passphrase, out string plainJson, out string error)
+        {
+            plainJson = string.Empty;
+            error = string.Empty;
+
+            try
+            {
+                EncryptedBackupEnvelope? env = JsonSerializer.Deserialize<EncryptedBackupEnvelope>(envelopeJson, JsonOptions);
+                if (env == null ||
+                    string.IsNullOrWhiteSpace(env.SaltBase64) ||
+                    string.IsNullOrWhiteSpace(env.NonceBase64) ||
+                    string.IsNullOrWhiteSpace(env.TagBase64) ||
+                    string.IsNullOrWhiteSpace(env.CiphertextBase64))
+                {
+                    error = "Encrypted backup header is incomplete or corrupted.";
+                    return false;
+                }
+
+                byte[] salt = Convert.FromBase64String(env.SaltBase64);
+                byte[] nonce = Convert.FromBase64String(env.NonceBase64);
+                byte[] tag = Convert.FromBase64String(env.TagBase64);
+                byte[] ciphertext = Convert.FromBase64String(env.CiphertextBase64);
+
+                byte[] key = Rfc2898DeriveBytes.Pbkdf2(passphrase, salt, KdfIterations, HashAlgorithmName.SHA256, AesKeySizeBytes);
+                byte[] plaintext = new byte[ciphertext.Length];
+
+                try
+                {
+                    using var aes = new AesGcm(key, AesTagSizeBytes);
+                    aes.Decrypt(nonce, ciphertext, tag, plaintext);
+                }
+                finally
+                {
+                    CryptographicOperations.ZeroMemory(key);
+                }
+
+                plainJson = Encoding.UTF8.GetString(plaintext);
+                return true;
+            }
+            catch (AuthenticationTagMismatchException)
+            {
+                error = "Incorrect backup passphrase or tampered encrypted backup file.";
+                return false;
+            }
+            catch (Exception ex)
+            {
+                error = $"Failed to decrypt backup: {ex.Message}";
+                return false;
+            }
         }
 
         private static void ExecuteNonQuery(SqlConnection conn, SqlTransaction tx, string sql)

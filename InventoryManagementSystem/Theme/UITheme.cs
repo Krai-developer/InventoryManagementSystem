@@ -365,6 +365,72 @@ namespace InventoryManagementSystem.Theme
     }
 
     /// <summary>
+    /// Live 4-segment password strength indicator bar with High-DPI safe status label.
+    /// </summary>
+    public class PasswordStrengthMeter : Control
+    {
+        private int _score = 0;
+        private string _statusText = "8+ chars, A-z, 0-9";
+        private Color _barColor = Color.FromArgb(147, 174, 212);
+
+        public PasswordStrengthMeter()
+        {
+            Size = new Size(300, 18);
+            DoubleBuffered = true;
+            SetStyle(ControlStyles.AllPaintingInWmPaint |
+                     ControlStyles.UserPaint |
+                     ControlStyles.ResizeRedraw |
+                     ControlStyles.OptimizedDoubleBuffer |
+                     ControlStyles.SupportsTransparentBackColor, true);
+            BackColor = Color.Transparent;
+        }
+
+        public void UpdatePassword(string? password)
+        {
+            var res = Security.PasswordPolicy.Evaluate(password);
+            _score = res.Score;
+            _statusText = res.Label;
+            _barColor = res.Color;
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+
+            int labelWidth = 118;
+            int totalBarWidth = Math.Max(60, Width - labelWidth - 8);
+            int gap = 5;
+            int segWidth = Math.Max(10, (totalBarWidth - gap * 3) / 4);
+            int barY = (Height - 5) / 2;
+
+            Color emptyCol = UITheme.IsDarkMode ? Color.FromArgb(30, 48, 82) : Color.FromArgb(203, 213, 225);
+
+            for (int i = 0; i < 4; i++)
+            {
+                Rectangle seg = new Rectangle(i * (segWidth + gap), barY, segWidth, 5);
+                Color fillCol = i < _score ? _barColor : emptyCol;
+                using (GraphicsPath p = UITheme.CreateRoundedPath(seg, 2))
+                using (SolidBrush b = new SolidBrush(fillCol))
+                {
+                    g.FillPath(b, p);
+                }
+            }
+
+            Rectangle textRect = new Rectangle(totalBarWidth + 6, 0, Width - totalBarWidth - 6, Height);
+            Color textCol = _score == 0 ? UITheme.TextMuted : _barColor;
+            TextRenderer.DrawText(
+                g,
+                _statusText,
+                new Font("Segoe UI Semibold", 7.75F, FontStyle.Bold),
+                textRect,
+                textCol,
+                TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+        }
+    }
+
+    /// <summary>
     /// Custom anti-aliased GDI+ Donut Chart displaying In Stock, Low Stock, and Out of Stock proportions.
     /// </summary>
     public class DonutChartControl : Control
@@ -788,7 +854,7 @@ namespace InventoryManagementSystem.Theme
             {
                 if (c.Name == "SidebarPanel" || c.Name == "TitleBarPanel")
                     continue;
-                if (c is GlassCardPanel || c is GradientButton || c is DonutChartControl || c is ToggleSwitch)
+                if (c is GlassCardPanel || c is GradientButton || c is DonutChartControl || c is ToggleSwitch || c is PasswordStrengthMeter)
                 {
                     c.Invalidate();
                 }

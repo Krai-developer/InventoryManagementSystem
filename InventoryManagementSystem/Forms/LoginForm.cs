@@ -167,6 +167,25 @@ namespace InventoryManagementSystem.Forms
             };
             _chkShowPassword.CheckedChanged += (s, e) => _txtPassword.UseSystemPasswordChar = !_chkShowPassword.Checked;
             card.Controls.Add(_chkShowPassword);
+
+            var lblCapsWarning = new Label
+            {
+                Text = "CAPS LOCK ON",
+                UseMnemonic = false,
+                Font = new Font("Segoe UI Semibold", 7.75F, FontStyle.Bold),
+                ForeColor = Color.FromArgb(251, 191, 36),
+                BackColor = Color.Transparent,
+                TextAlign = ContentAlignment.MiddleRight,
+                Location = new Point(x + fieldW - 130, y + 1),
+                Size = new Size(130, 20),
+                Visible = Control.IsKeyLocked(Keys.CapsLock)
+            };
+            void RefreshCaps(object? s, EventArgs e) => lblCapsWarning.Visible = Control.IsKeyLocked(Keys.CapsLock);
+            _txtPassword.Enter += RefreshCaps;
+            _txtPassword.KeyDown += RefreshCaps;
+            _txtPassword.KeyUp += RefreshCaps;
+            _txtIdentifier.KeyDown += RefreshCaps;
+            card.Controls.Add(lblCapsWarning);
             y += 32;
 
             _lblError = new Label

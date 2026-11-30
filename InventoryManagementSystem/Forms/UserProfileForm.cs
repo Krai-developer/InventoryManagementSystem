@@ -186,10 +186,15 @@ namespace InventoryManagementSystem.Forms
 
             pwdCard.Controls.Add(new Label { Text = "New Password", UseMnemonic = false, Font = UITheme.FontSmall, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Location = new Point(x, y), AutoSize = true });
             y += 22;
-            _txtNewPwd = new TextBox { Location = new Point(x, y), Size = new Size(340, 28), UseSystemPasswordChar = true, PlaceholderText = "Minimum 6 characters" };
+            _txtNewPwd = new TextBox { Location = new Point(x, y), Size = new Size(340, 28), UseSystemPasswordChar = true, PlaceholderText = "8+ chars with A-Z, a-z, and 0-9" };
             UITheme.StyleTextBox(_txtNewPwd);
             pwdCard.Controls.Add(_txtNewPwd);
-            y += 38;
+            y += 32;
+
+            var pwdStrength = new PasswordStrengthMeter { Location = new Point(x, y), Size = new Size(340, 18) };
+            _txtNewPwd.TextChanged += (s, e) => pwdStrength.UpdatePassword(_txtNewPwd.Text);
+            pwdCard.Controls.Add(pwdStrength);
+            y += 24;
 
             pwdCard.Controls.Add(new Label { Text = "Confirm New Password", UseMnemonic = false, Font = UITheme.FontSmall, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Location = new Point(x, y), AutoSize = true });
             y += 22;

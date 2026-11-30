@@ -196,6 +196,11 @@ namespace InventoryManagementSystem.Forms
             };
             btnClearAll.Click += (s, e) =>
             {
+                if (!ConfirmPasswordDialog.VerifyCurrentUser(FindForm(), "clear all products and stock history"))
+                {
+                    return;
+                }
+
                 DialogResult confirm = MessageBox.Show(
                     "Remove all products and stock history from the database?",
                     "Confirm Clear All",

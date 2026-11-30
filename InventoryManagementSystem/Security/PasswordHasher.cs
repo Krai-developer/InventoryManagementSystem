@@ -13,6 +13,24 @@ namespace InventoryManagementSystem.Security
         private const int HashSize = 32;          // 256-bit derived key
         private const int Iterations = 100_000;   // OWASP-aligned PBKDF2-SHA256 work factor
 
+        private static readonly byte[] DummySalt = RandomNumberGenerator.GetBytes(SaltSize);
+        private static readonly byte[] DummyHash = RandomNumberGenerator.GetBytes(HashSize);
+
+        /// <summary>
+        /// Performs a constant-work dummy PBKDF2 derivation when an unknown username/email is submitted
+        /// so login response time does not leak whether an account exists.
+        /// </summary>
+        public static void PerformDummyVerification(string? password)
+        {
+            byte[] derived = Rfc2898DeriveBytes.Pbkdf2(
+                password ?? string.Empty,
+                DummySalt,
+                Iterations,
+                HashAlgorithmName.SHA256,
+                HashSize);
+            _ = CryptographicOperations.FixedTimeEquals(derived, DummyHash);
+        }
+
         public static (string Hash, string Salt) HashPassword(string password)
         {
             if (string.IsNullOrEmpty(password))
