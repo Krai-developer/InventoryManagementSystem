@@ -14,7 +14,6 @@ namespace InventoryManagementSystem.Forms
         private readonly BackupService _backupService = new BackupService();
 
         private Label _lblTitle = null!;
-        private Label _lblSubtitle = null!;
         private GlassCardPanel _backupCard = null!;
         private GlassCardPanel _restoreCard = null!;
         private GlassCardPanel _sessionCard = null!;
@@ -68,20 +67,9 @@ namespace InventoryManagementSystem.Forms
                 ForeColor = UITheme.TextPrimary,
                 BackColor = Color.Transparent,
                 AutoSize = true,
-                Margin = new Padding(0, 0, 0, 4)
-            };
-            _lblSubtitle = new Label
-            {
-                Text = "Manage database backups and session preferences.",
-                UseMnemonic = false,
-                Font = UITheme.FontSmall,
-                ForeColor = UITheme.TextMuted,
-                BackColor = Color.Transparent,
-                AutoSize = true,
-                Margin = new Padding(2, 0, 0, 0)
+                Margin = new Padding(0, 0, 0, 2)
             };
             headerPanel.Controls.Add(_lblTitle);
-            headerPanel.Controls.Add(_lblSubtitle);
             root.Controls.Add(headerPanel, 0, 0);
 
             // 1. Backup Card
