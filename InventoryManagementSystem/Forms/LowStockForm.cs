@@ -75,27 +75,38 @@ namespace InventoryManagementSystem.Forms
                 AutoEllipsis = true
             };
 
+            var rightFilterFlow = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                BackColor = Color.Transparent,
+                Location = new Point(Math.Max(420, topCard.ClientSize.Width - 470), 30),
+                Margin = new Padding(0)
+            };
+
             var lblCatCaption = new Label
             {
                 Text = "Category:",
+                UseMnemonic = false,
                 Font = UITheme.FontBold,
                 ForeColor = UITheme.TextSecondary,
                 BackColor = Color.Transparent,
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                Location = new Point(topCard.Width - 436, 35),
+                Margin = new Padding(0, 5, 6, 0),
                 AutoSize = true
             };
-            topCard.Controls.Add(lblCatCaption);
+            rightFilterFlow.Controls.Add(lblCatCaption);
 
             _cboCategory = new ComboBox
             {
                 DropDownStyle = ComboBoxStyle.DropDownList,
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                Location = new Point(topCard.Width - 362, 31),
-                Size = new Size(195, 27)
+                Size = new Size(190, 27),
+                Margin = new Padding(0, 1, 14, 0)
             };
             UITheme.StyleComboBox(_cboCategory);
             _cboCategory.SelectedIndexChanged += (s, e) => LoadAlerts();
+            rightFilterFlow.Controls.Add(_cboCategory);
 
             _chkOnlyOutOfStock = new CheckBox
             {
@@ -103,23 +114,30 @@ namespace InventoryManagementSystem.Forms
                 Font = UITheme.FontBold,
                 ForeColor = UITheme.TextSecondary,
                 BackColor = Color.Transparent,
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                Location = new Point(topCard.Width - 154, 33),
+                Margin = new Padding(0, 3, 0, 0),
                 AutoSize = true
             };
             _chkOnlyOutOfStock.CheckedChanged += (s, e) => LoadAlerts();
+            rightFilterFlow.Controls.Add(_chkOnlyOutOfStock);
+
+            topCard.Resize += (s, e) =>
+            {
+                rightFilterFlow.Left = Math.Max(400, topCard.ClientSize.Width - rightFilterFlow.Width - 16);
+                _lblAlertSummary.Width = Math.Max(220, rightFilterFlow.Left - 28);
+            };
 
             topCard.Controls.Add(_lblAlertSummary);
-            topCard.Controls.Add(_cboCategory);
-            topCard.Controls.Add(_chkOnlyOutOfStock);
+            topCard.Controls.Add(rightFilterFlow);
 
             var gridCard = UITheme.CreateCardPanel();
             gridCard.Dock = DockStyle.Fill;
 
-            var bottomActionPanel = new Panel
+            var bottomActionPanel = new FlowLayoutPanel
             {
                 Dock = DockStyle.Bottom,
-                Height = 46,
+                Height = 48,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
                 Padding = new Padding(4, 8, 4, 0),
                 BackColor = Color.Transparent
             };
@@ -127,10 +145,11 @@ namespace InventoryManagementSystem.Forms
             bottomActionPanel.Controls.Add(new Label
             {
                 Text = "Restock Quantity:",
+                UseMnemonic = false,
                 Font = UITheme.FontBold,
                 ForeColor = UITheme.TextPrimary,
                 BackColor = Color.Transparent,
-                Location = new Point(4, 14),
+                Margin = new Padding(0, 7, 8, 0),
                 AutoSize = true
             });
 
@@ -139,16 +158,16 @@ namespace InventoryManagementSystem.Forms
                 Minimum = 1,
                 Maximum = 10000,
                 Value = 20,
-                Location = new Point(135, 11),
-                Size = new Size(90, 27)
+                Size = new Size(92, 28),
+                Margin = new Padding(0, 3, 12, 0)
             };
             UITheme.StyleNumericUpDown(_numQuickRestockQty);
 
             var btnInstantRestock = new GradientButton
             {
                 Text = "Restock Selected",
-                Location = new Point(236, 9),
                 Size = new Size(155, 32),
+                Margin = new Padding(0, 1, 10, 0),
                 CornerRadius = 8,
                 GradientStart = UITheme.TealGlow,
                 GradientEnd = UITheme.SuccessGreen
@@ -158,8 +177,8 @@ namespace InventoryManagementSystem.Forms
             _btnOpenStockIn = new Button
             {
                 Text = "Open Stock In Form",
-                Location = new Point(400, 9),
-                Size = new Size(155, 32)
+                Size = new Size(160, 32),
+                Margin = new Padding(0, 1, 10, 0)
             };
             UITheme.StyleSecondaryButton(_btnOpenStockIn);
             _btnOpenStockIn.Click += BtnOpenStockInScreen_Click;
@@ -167,8 +186,8 @@ namespace InventoryManagementSystem.Forms
             var btnOpenProduct = new GradientButton
             {
                 Text = "Open Affected Product",
-                Location = new Point(564, 9),
-                Size = new Size(170, 32),
+                Size = new Size(176, 32),
+                Margin = new Padding(0, 1, 0, 0),
                 CornerRadius = 8,
                 GradientStart = UITheme.ElectricBlue,
                 GradientEnd = UITheme.PrimaryBlue

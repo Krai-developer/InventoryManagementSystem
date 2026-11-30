@@ -287,35 +287,37 @@ namespace InventoryManagementSystem.Forms
                 }
 
                 // 3D Glowing Isometric Cube Brand Logo at top center
-                UITheme.DrawIsometricCube(g, new RectangleF(80, 14, 52, 52), glowing: true);
+                UITheme.DrawIsometricCube(g, new RectangleF(82, 10, 48, 48), glowing: true);
 
                 // Subtle divider line separating brand header from grouped navigation
                 using (Pen div = new Pen(Color.FromArgb(45, 56, 139, 253), 1f))
                 {
-                    g.DrawLine(div, 16, 114, _sidebarPanel.Width - 16, 114);
+                    g.DrawLine(div, 16, 117, _sidebarPanel.Width - 16, 117);
                 }
             };
 
             var lblBrandName = new Label
             {
                 Text = "Inventory Pro",
+                UseMnemonic = false,
                 Font = UITheme.FontBrandTitle,
                 ForeColor = Color.White,
                 BackColor = Color.Transparent,
                 TextAlign = ContentAlignment.MiddleCenter,
-                Location = new Point(12, 68),
-                Size = new Size(188, 22)
+                Location = new Point(8, 60),
+                Size = new Size(196, 30)
             };
 
             var lblBrandSub = new Label
             {
                 Text = SessionManager.IsAdmin ? "ADMINISTRATOR" : "INVENTORY STAFF",
+                UseMnemonic = false,
                 Font = new Font("Segoe UI Semibold", 7.75F, FontStyle.Bold),
                 ForeColor = SessionManager.IsAdmin ? Color.FromArgb(56, 189, 248) : Color.FromArgb(52, 211, 153),
                 BackColor = Color.Transparent,
                 TextAlign = ContentAlignment.MiddleCenter,
-                Location = new Point(12, 91),
-                Size = new Size(188, 18)
+                Location = new Point(8, 92),
+                Size = new Size(196, 20)
             };
 
             _sidebarPanel.Controls.Add(lblBrandName);
@@ -323,7 +325,7 @@ namespace InventoryManagementSystem.Forms
 
             // Grouped Navigation Sections tailored per role (OPERATIONS / ANALYTICS / SYSTEM or ACCOUNT)
             bool isAdmin = SessionManager.IsAdmin;
-            int navY = 120;
+            int navY = 122;
 
             AddSidebarSectionHeader("OPERATIONS", ref navY, visible: true);
             _btnNavDashboard  = CreateSidebarNavButton("Dashboard", "DASHBOARD", ref navY, visible: true);
@@ -380,11 +382,13 @@ namespace InventoryManagementSystem.Forms
             var lblDarkMode = new Label
             {
                 Text = "Dark Mode",
+                UseMnemonic = false,
                 Font = UITheme.FontBold,
                 ForeColor = Color.FromArgb(219, 234, 254),
                 BackColor = Color.FromArgb(16, 29, 58),
-                Location = new Point(28, 63),
-                AutoSize = true
+                TextAlign = ContentAlignment.MiddleLeft,
+                Location = new Point(26, 60),
+                Size = new Size(110, 24)
             };
 
             _tglDarkMode = new ToggleSwitch
@@ -422,18 +426,19 @@ namespace InventoryManagementSystem.Forms
         {
             if (!visible) return;
 
-            y += 7;
+            y += 6;
             var lblSection = new Label
             {
                 Text = title,
+                UseMnemonic = false,
                 Font = new Font("Segoe UI Semibold", 7.5F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(112, 142, 184),
                 BackColor = Color.Transparent,
                 Location = new Point(22, y),
-                Size = new Size(172, 15)
+                Size = new Size(172, 18)
             };
             _sidebarPanel.Controls.Add(lblSection);
-            y += 18;
+            y += 19;
         }
 
         private GradientButton CreateSidebarNavButton(string text, string iconKind, ref int y, bool visible = true)

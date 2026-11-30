@@ -57,7 +57,7 @@ namespace InventoryManagementSystem.Forms
                 RowCount = 3,
                 BackColor = Color.Transparent
             };
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 128F));
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 136F));
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52F));
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
@@ -76,21 +76,34 @@ namespace InventoryManagementSystem.Forms
                 AutoSize = true
             });
 
-            filterCard.Controls.Add(new Label
+            // Row 1 inside filterCard: FlowLayoutPanel prevents "Report:", "Category:", "Supplier:" from ever overlapping ComboBoxes at High-DPI
+            var topFilterRow = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                BackColor = Color.Transparent,
+                Location = new Point(14, 38),
+                Margin = new Padding(0)
+            };
+
+            topFilterRow.Controls.Add(new Label
             {
                 Text = "Report:",
+                UseMnemonic = false,
                 Font = UITheme.FontBold,
                 ForeColor = UITheme.TextSecondary,
                 BackColor = Color.Transparent,
-                Location = new Point(16, 42),
+                Margin = new Padding(0, 5, 6, 0),
                 AutoSize = true
             });
 
             _cboReportType = new ComboBox
             {
                 DropDownStyle = ComboBoxStyle.DropDownList,
-                Location = new Point(76, 38),
-                Size = new Size(245, 27)
+                Size = new Size(242, 27),
+                Margin = new Padding(0, 1, 16, 0)
             };
             UITheme.StyleComboBox(_cboReportType);
             _cboReportType.Items.AddRange(new object[]
@@ -113,69 +126,79 @@ namespace InventoryManagementSystem.Forms
                 _pnlDateFilters.Visible = isTxReport;
                 GenerateReport();
             };
+            topFilterRow.Controls.Add(_cboReportType);
 
-            filterCard.Controls.Add(new Label
+            topFilterRow.Controls.Add(new Label
             {
                 Text = "Category:",
+                UseMnemonic = false,
                 Font = UITheme.FontRegular,
                 ForeColor = UITheme.TextSecondary,
                 BackColor = Color.Transparent,
-                Location = new Point(336, 42),
+                Margin = new Padding(0, 5, 6, 0),
                 AutoSize = true
             });
 
             _cboCategory = new ComboBox
             {
                 DropDownStyle = ComboBoxStyle.DropDownList,
-                Location = new Point(404, 38),
-                Size = new Size(165, 27)
+                Size = new Size(162, 27),
+                Margin = new Padding(0, 1, 16, 0)
             };
             UITheme.StyleComboBox(_cboCategory);
             _cboCategory.SelectedIndexChanged += (s, e) => GenerateReport();
+            topFilterRow.Controls.Add(_cboCategory);
 
-            filterCard.Controls.Add(new Label
+            topFilterRow.Controls.Add(new Label
             {
                 Text = "Supplier:",
+                UseMnemonic = false,
                 Font = UITheme.FontRegular,
                 ForeColor = UITheme.TextSecondary,
                 BackColor = Color.Transparent,
-                Location = new Point(582, 42),
+                Margin = new Padding(0, 5, 6, 0),
                 AutoSize = true
             });
 
             _cboSupplier = new ComboBox
             {
                 DropDownStyle = ComboBoxStyle.DropDownList,
-                Location = new Point(644, 38),
-                Size = new Size(165, 27)
+                Size = new Size(162, 27),
+                Margin = new Padding(0, 1, 0, 0)
             };
             UITheme.StyleComboBox(_cboSupplier);
             _cboSupplier.SelectedIndexChanged += (s, e) => GenerateReport();
+            topFilterRow.Controls.Add(_cboSupplier);
 
-            // Row 2 inside filterCard: Date Range + Product Filter (for transaction reports) + Export CSV
-            _pnlDateFilters = new Panel
+            // Row 2 inside filterCard: Date Range + Product Filter (FlowLayoutPanel prevents "From:" / "To:" / "Product:" overlap)
+            var dateFlow = new FlowLayoutPanel
             {
-                Location = new Point(16, 74),
-                Size = new Size(760, 34),
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Location = new Point(14, 78),
                 BackColor = Color.Transparent,
-                Visible = false
+                Visible = false,
+                Margin = new Padding(0)
             };
+            _pnlDateFilters = dateFlow;
 
-            _pnlDateFilters.Controls.Add(new Label { Text = "From:", Font = UITheme.FontRegular, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Location = new Point(0, 7), AutoSize = true });
-            _dtpFrom = new DateTimePicker { Format = DateTimePickerFormat.Short, Font = UITheme.FontRegular, Value = DateTime.Now.AddDays(-30), Location = new Point(46, 3), Size = new Size(115, 27) };
+            dateFlow.Controls.Add(new Label { Text = "From:", UseMnemonic = false, Font = UITheme.FontRegular, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Margin = new Padding(0, 5, 6, 0), AutoSize = true });
+            _dtpFrom = new DateTimePicker { Format = DateTimePickerFormat.Short, Font = UITheme.FontRegular, Value = DateTime.Now.AddDays(-30), Size = new Size(124, 27), Margin = new Padding(0, 1, 14, 0) };
             _dtpFrom.ValueChanged += (s, e) => GenerateReport();
-            _pnlDateFilters.Controls.Add(_dtpFrom);
+            dateFlow.Controls.Add(_dtpFrom);
 
-            _pnlDateFilters.Controls.Add(new Label { Text = "To:", Font = UITheme.FontRegular, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Location = new Point(172, 7), AutoSize = true });
-            _dtpTo = new DateTimePicker { Format = DateTimePickerFormat.Short, Font = UITheme.FontRegular, Value = DateTime.Now, Location = new Point(200, 3), Size = new Size(115, 27) };
+            dateFlow.Controls.Add(new Label { Text = "To:", UseMnemonic = false, Font = UITheme.FontRegular, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Margin = new Padding(0, 5, 6, 0), AutoSize = true });
+            _dtpTo = new DateTimePicker { Format = DateTimePickerFormat.Short, Font = UITheme.FontRegular, Value = DateTime.Now, Size = new Size(124, 27), Margin = new Padding(0, 1, 16, 0) };
             _dtpTo.ValueChanged += (s, e) => GenerateReport();
-            _pnlDateFilters.Controls.Add(_dtpTo);
+            dateFlow.Controls.Add(_dtpTo);
 
-            _pnlDateFilters.Controls.Add(new Label { Text = "Product:", Font = UITheme.FontRegular, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Location = new Point(330, 7), AutoSize = true });
-            _cboProduct = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(392, 3), Size = new Size(240, 27) };
+            dateFlow.Controls.Add(new Label { Text = "Product:", UseMnemonic = false, Font = UITheme.FontRegular, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Margin = new Padding(0, 5, 6, 0), AutoSize = true });
+            _cboProduct = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Size = new Size(200, 27), Margin = new Padding(0, 1, 0, 0) };
             UITheme.StyleComboBox(_cboProduct);
             _cboProduct.SelectedIndexChanged += (s, e) => GenerateReport();
-            _pnlDateFilters.Controls.Add(_cboProduct);
+            dateFlow.Controls.Add(_cboProduct);
 
             var btnPrintPdf = new GradientButton
             {
@@ -185,7 +208,7 @@ namespace InventoryManagementSystem.Forms
                 GradientStart = UITheme.ElectricBlue,
                 GradientEnd = UITheme.PrimaryBlue,
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                Location = new Point(filterCard.Width - 300, 72)
+                Location = new Point(filterCard.Width - 300, 76)
             };
             btnPrintPdf.Click += BtnPrintPreview_Click;
 
@@ -197,13 +220,11 @@ namespace InventoryManagementSystem.Forms
                 GradientStart = UITheme.TealGlow,
                 GradientEnd = UITheme.SuccessGreen,
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                Location = new Point(filterCard.Width - 158, 72)
+                Location = new Point(filterCard.Width - 158, 76)
             };
             btnExportCsv.Click += BtnExportCsv_Click;
 
-            filterCard.Controls.Add(_cboReportType);
-            filterCard.Controls.Add(_cboCategory);
-            filterCard.Controls.Add(_cboSupplier);
+            filterCard.Controls.Add(topFilterRow);
             filterCard.Controls.Add(_pnlDateFilters);
             filterCard.Controls.Add(btnPrintPdf);
             filterCard.Controls.Add(btnExportCsv);
@@ -213,13 +234,24 @@ namespace InventoryManagementSystem.Forms
             summaryCard.Dock = DockStyle.Fill;
             summaryCard.Margin = new Padding(0, 0, 0, 12);
 
-            _lblSummaryMetric1 = new Label { Text = "Records: 0", Font = UITheme.FontBold, ForeColor = UITheme.TextPrimary, BackColor = Color.Transparent, Location = new Point(16, 11), AutoSize = true };
-            _lblSummaryMetric2 = new Label { Text = "Total Units: 0", Font = UITheme.FontBold, ForeColor = UITheme.ElectricBlue, BackColor = Color.Transparent, Location = new Point(280, 11), AutoSize = true };
-            _lblSummaryMetric3 = new Label { Text = "Total Value: ₱0.00", Font = UITheme.FontBold, ForeColor = UITheme.TealGlow, BackColor = Color.Transparent, Location = new Point(540, 11), AutoSize = true };
+            var summaryFlow = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                BackColor = Color.Transparent,
+                Location = new Point(16, 10)
+            };
 
-            summaryCard.Controls.Add(_lblSummaryMetric1);
-            summaryCard.Controls.Add(_lblSummaryMetric2);
-            summaryCard.Controls.Add(_lblSummaryMetric3);
+            _lblSummaryMetric1 = new Label { Text = "Records: 0", UseMnemonic = false, Font = UITheme.FontBold, ForeColor = UITheme.TextPrimary, BackColor = Color.Transparent, Margin = new Padding(0, 0, 44, 0), AutoSize = true };
+            _lblSummaryMetric2 = new Label { Text = "Total Units: 0", UseMnemonic = false, Font = UITheme.FontBold, ForeColor = UITheme.ElectricBlue, BackColor = Color.Transparent, Margin = new Padding(0, 0, 44, 0), AutoSize = true };
+            _lblSummaryMetric3 = new Label { Text = "Total Value: ₱0.00", UseMnemonic = false, Font = UITheme.FontBold, ForeColor = UITheme.TealGlow, BackColor = Color.Transparent, Margin = new Padding(0), AutoSize = true };
+
+            summaryFlow.Controls.Add(_lblSummaryMetric1);
+            summaryFlow.Controls.Add(_lblSummaryMetric2);
+            summaryFlow.Controls.Add(_lblSummaryMetric3);
+            summaryCard.Controls.Add(summaryFlow);
 
             var gridCard = UITheme.CreateCardPanel();
             gridCard.Dock = DockStyle.Fill;

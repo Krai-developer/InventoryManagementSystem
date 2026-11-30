@@ -77,7 +77,7 @@ namespace InventoryManagementSystem.Forms
                 BackColor = Color.Transparent
             };
             rootSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            rootSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 378F));
+            rootSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 386F));
 
             // Left: Search Bar + Products Grid
             var leftLayout = new TableLayoutPanel
@@ -98,6 +98,7 @@ namespace InventoryManagementSystem.Forms
             searchCard.Controls.Add(new Label
             {
                 Text = "Product Inventory",
+                UseMnemonic = false,
                 Font = UITheme.FontSectionHeader,
                 ForeColor = UITheme.TextPrimary,
                 BackColor = Color.Transparent,
@@ -108,12 +109,14 @@ namespace InventoryManagementSystem.Forms
             _lblResultsCount = new Label
             {
                 Text = "0 products",
+                UseMnemonic = false,
                 Font = UITheme.FontSmall,
                 ForeColor = UITheme.ElectricBlue,
                 BackColor = Color.Transparent,
+                TextAlign = ContentAlignment.MiddleRight,
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                Location = new Point(searchCard.Width - 150, 12),
-                AutoSize = true
+                Location = new Point(searchCard.Width - 216, 12),
+                Size = new Size(200, 20)
             };
 
             _txtSearch = new TextBox
@@ -307,14 +310,32 @@ namespace InventoryManagementSystem.Forms
 
             _lblFormMode = new Label
             {
-                Text = "Add Product",
+                Text = SessionManager.CanManageProducts ? "Add Product" : "Product Details",
+                UseMnemonic = false,
                 Font = UITheme.FontSectionHeader,
                 ForeColor = UITheme.TextPrimary,
                 BackColor = Color.Transparent,
-                Location = new Point(16, 10),
-                AutoSize = true
+                Location = new Point(16, 12),
+                Size = new Size(242, 26),
+                AutoEllipsis = true
             };
             formCard.Controls.Add(_lblFormMode);
+
+            if (!SessionManager.CanManageProducts)
+            {
+                var lblViewOnlyBadge = new Label
+                {
+                    Text = "View Only",
+                    UseMnemonic = false,
+                    Font = new Font("Segoe UI Semibold", 8.25F, FontStyle.Bold),
+                    ForeColor = Color.FromArgb(125, 211, 252),
+                    BackColor = Color.FromArgb(20, 48, 92),
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    Location = new Point(268, 13),
+                    Size = new Size(88, 24)
+                };
+                formCard.Controls.Add(lblViewOnlyBadge);
+            }
 
             _grpEditor = new GroupBox
             {
@@ -322,8 +343,8 @@ namespace InventoryManagementSystem.Forms
                 Font = UITheme.FontBold,
                 ForeColor = UITheme.TextSecondary,
                 BackColor = Color.Transparent,
-                Location = new Point(14, 38),
-                Size = new Size(346, 695)
+                Location = new Point(14, 46),
+                Size = new Size(346, SessionManager.CanManageProducts ? 695 : 555)
             };
 
             int y = 26;
@@ -797,7 +818,7 @@ namespace InventoryManagementSystem.Forms
             SetEditorReadOnly(!SessionManager.CanManageProducts);
             if (!SessionManager.CanManageProducts)
             {
-                _lblFormMode.Text = $"Product Details #{selected.ProductID} (View Only)";
+                _lblFormMode.Text = $"Product #{selected.ProductID}";
             }
         }
 
@@ -817,7 +838,7 @@ namespace InventoryManagementSystem.Forms
         private void ResetEditorForm()
         {
             _selectedProductId = 0;
-            _lblFormMode.Text = SessionManager.CanManageProducts ? "Add Product" : "Product Details (View Only)";
+            _lblFormMode.Text = SessionManager.CanManageProducts ? "Add Product" : "Product Details";
             _txtSku.Clear();
             _txtProductName.Clear();
             _txtDescription.Clear();

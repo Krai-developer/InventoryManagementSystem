@@ -106,9 +106,10 @@ namespace InventoryManagementSystem.Forms
                 Font = UITheme.FontSmall,
                 ForeColor = UITheme.ElectricBlue,
                 BackColor = Color.Transparent,
+                TextAlign = ContentAlignment.MiddleRight,
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                Location = new Point(topCard.Width - 140, 12),
-                AutoSize = true
+                Location = new Point(topCard.Width - 176, 12),
+                Size = new Size(160, 20)
             };
 
             _txtSearch = new TextBox

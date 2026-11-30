@@ -41,7 +41,7 @@ namespace InventoryManagementSystem.Forms
                 RowCount = 2,
                 BackColor = Color.Transparent
             };
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 96F));
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 100F));
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
             var filterCard = UITheme.CreateCardPanel();
@@ -51,6 +51,7 @@ namespace InventoryManagementSystem.Forms
             filterCard.Controls.Add(new Label
             {
                 Text = "Activity History",
+                UseMnemonic = false,
                 Font = UITheme.FontSectionHeader,
                 ForeColor = UITheme.TextPrimary,
                 BackColor = Color.Transparent,
@@ -61,28 +62,42 @@ namespace InventoryManagementSystem.Forms
             _lblCount = new Label
             {
                 Text = "0 events",
+                UseMnemonic = false,
                 Font = UITheme.FontSmall,
                 ForeColor = UITheme.ElectricBlue,
                 BackColor = Color.Transparent,
+                TextAlign = ContentAlignment.MiddleRight,
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                Location = new Point(filterCard.Width - 140, 12),
-                AutoSize = true
+                Location = new Point(filterCard.Width - 176, 12),
+                Size = new Size(160, 20)
+            };
+
+            var filterRow = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                BackColor = Color.Transparent,
+                Location = new Point(14, 38),
+                Margin = new Padding(0)
             };
 
             _txtSearch = new TextBox
             {
                 PlaceholderText = "Search action, product, or details...",
-                Location = new Point(16, 40),
-                Size = new Size(210, 27)
+                Size = new Size(210, 27),
+                Margin = new Padding(0, 2, 10, 0)
             };
             UITheme.StyleTextBox(_txtSearch);
             _txtSearch.TextChanged += (s, e) => LoadGrid();
+            filterRow.Controls.Add(_txtSearch);
 
             _cboAction = new ComboBox
             {
                 DropDownStyle = ComboBoxStyle.DropDownList,
-                Location = new Point(236, 40),
-                Size = new Size(165, 27)
+                Size = new Size(165, 27),
+                Margin = new Padding(0, 2, 14, 0)
             };
             UITheme.StyleComboBox(_cboAction);
             _cboAction.Items.AddRange(new object[]
@@ -104,16 +119,19 @@ namespace InventoryManagementSystem.Forms
             });
             _cboAction.SelectedIndex = 0;
             _cboAction.SelectedIndexChanged += (s, e) => LoadGrid();
+            filterRow.Controls.Add(_cboAction);
 
-            filterCard.Controls.Add(new Label { Text = "From:", Font = UITheme.FontSmall, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Location = new Point(414, 44), AutoSize = true });
-            _dtpFrom = new DateTimePicker { Format = DateTimePickerFormat.Short, Font = UITheme.FontRegular, Value = DateTime.Now.AddDays(-30), Location = new Point(454, 40), Size = new Size(112, 27) };
+            filterRow.Controls.Add(new Label { Text = "From:", UseMnemonic = false, Font = UITheme.FontSmall, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Margin = new Padding(0, 6, 5, 0), AutoSize = true });
+            _dtpFrom = new DateTimePicker { Format = DateTimePickerFormat.Short, Font = UITheme.FontRegular, Value = DateTime.Now.AddDays(-30), Size = new Size(122, 27), Margin = new Padding(0, 2, 12, 0) };
             _dtpFrom.ValueChanged += (s, e) => LoadGrid();
+            filterRow.Controls.Add(_dtpFrom);
 
-            filterCard.Controls.Add(new Label { Text = "To:", Font = UITheme.FontSmall, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Location = new Point(576, 44), AutoSize = true });
-            _dtpTo = new DateTimePicker { Format = DateTimePickerFormat.Short, Font = UITheme.FontRegular, Value = DateTime.Now, Location = new Point(602, 40), Size = new Size(112, 27) };
+            filterRow.Controls.Add(new Label { Text = "To:", UseMnemonic = false, Font = UITheme.FontSmall, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Margin = new Padding(0, 6, 5, 0), AutoSize = true });
+            _dtpTo = new DateTimePicker { Format = DateTimePickerFormat.Short, Font = UITheme.FontRegular, Value = DateTime.Now, Size = new Size(122, 27), Margin = new Padding(0, 2, 12, 0) };
             _dtpTo.ValueChanged += (s, e) => LoadGrid();
+            filterRow.Controls.Add(_dtpTo);
 
-            _btnReset = new Button { Text = "Reset", Location = new Point(724, 39), Size = new Size(76, 29) };
+            _btnReset = new Button { Text = "Reset", Size = new Size(76, 29), Margin = new Padding(0, 1, 0, 0) };
             UITheme.StyleSecondaryButton(_btnReset);
             _btnReset.Click += (s, e) =>
             {
@@ -125,13 +143,10 @@ namespace InventoryManagementSystem.Forms
                 _suppress = false;
                 LoadGrid();
             };
+            filterRow.Controls.Add(_btnReset);
 
             filterCard.Controls.Add(_lblCount);
-            filterCard.Controls.Add(_txtSearch);
-            filterCard.Controls.Add(_cboAction);
-            filterCard.Controls.Add(_dtpFrom);
-            filterCard.Controls.Add(_dtpTo);
-            filterCard.Controls.Add(_btnReset);
+            filterCard.Controls.Add(filterRow);
 
             var gridCard = UITheme.CreateCardPanel();
             gridCard.Dock = DockStyle.Fill;

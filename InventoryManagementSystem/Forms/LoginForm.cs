@@ -196,30 +196,21 @@ namespace InventoryManagementSystem.Forms
             card.Controls.Add(_btnLogin);
             y += 54;
 
-            var lblNoAccount = new Label
-            {
-                Text = "New user?",
-                Font = UITheme.FontSmall,
-                ForeColor = UITheme.SidebarTextMuted,
-                BackColor = Color.Transparent,
-                Location = new Point(x + 88, y + 2),
-                AutoSize = true
-            };
-
             var lnkRegister = new LinkLabel
             {
                 Text = "Create Account",
+                UseMnemonic = false,
                 Font = UITheme.FontBold,
                 LinkColor = UITheme.ElectricBlue,
                 ActiveLinkColor = Color.White,
                 BackColor = Color.Transparent,
-                Location = new Point(x + 152, y + 1),
-                AutoSize = true,
+                TextAlign = ContentAlignment.MiddleCenter,
+                Location = new Point(x, y),
+                Size = new Size(fieldW, 24),
                 Cursor = Cursors.Hand
             };
             lnkRegister.LinkClicked += LnkRegister_LinkClicked;
 
-            card.Controls.Add(lblNoAccount);
             card.Controls.Add(lnkRegister);
 
             Controls.Add(card);

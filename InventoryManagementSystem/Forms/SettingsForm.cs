@@ -53,18 +53,21 @@ namespace InventoryManagementSystem.Forms
                 BackColor = Color.Transparent,
                 AutoScroll = true
             };
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 74));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 240));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 208));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-            // Header (FlowLayoutPanel prevents title/subtitle overlap at 100%, 125%, or 150% Windows DPI)
+            // Header (FlowLayoutPanel + AutoSize row prevents title/subtitle overlap at 100%, 125%, or 150% Windows DPI)
             var headerPanel = new FlowLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 FlowDirection = FlowDirection.TopDown,
                 WrapContents = false,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 BackColor = Color.Transparent,
+                Padding = new Padding(0, 0, 0, 6),
                 Margin = new Padding(0)
             };
             _lblTitle = new Label

@@ -50,8 +50,8 @@ namespace InventoryManagementSystem.Forms
                 Padding = new Padding(22, 16, 22, 16),
                 BackColor = Color.Transparent
             };
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 74));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 232));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 240));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
             var header = new FlowLayoutPanel
@@ -59,7 +59,10 @@ namespace InventoryManagementSystem.Forms
                 Dock = DockStyle.Fill,
                 FlowDirection = FlowDirection.TopDown,
                 WrapContents = false,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 BackColor = Color.Transparent,
+                Padding = new Padding(0, 0, 0, 8),
                 Margin = new Padding(0)
             };
             _lblTitle = new Label
@@ -80,7 +83,7 @@ namespace InventoryManagementSystem.Forms
                 ForeColor = UITheme.TextMuted,
                 BackColor = Color.Transparent,
                 AutoSize = true,
-                Margin = new Padding(2, 0, 0, 0)
+                Margin = new Padding(2, 0, 0, 2)
             };
             header.Controls.Add(_lblTitle);
             header.Controls.Add(_lblSubtitle);
@@ -89,11 +92,12 @@ namespace InventoryManagementSystem.Forms
             // Top Card: Personal Details + Role Summary
             var infoCard = UITheme.CreateCardPanel(UITheme.ElectricBlue, topTint: true);
             infoCard.Dock = DockStyle.Fill;
-            infoCard.Margin = new Padding(0, 6, 0, 12);
+            infoCard.Margin = new Padding(0, 4, 0, 12);
 
             infoCard.Controls.Add(new Label
             {
                 Text = "Personal Details",
+                UseMnemonic = false,
                 Font = UITheme.FontSectionHeader,
                 ForeColor = UITheme.TextPrimary,
                 BackColor = Color.Transparent,
@@ -113,17 +117,17 @@ namespace InventoryManagementSystem.Forms
             };
 
             infoCard.Controls.Add(new Label { Text = "Full Name", UseMnemonic = false, Font = UITheme.FontSmall, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Location = new Point(22, 70), AutoSize = true });
-            _txtFullName = new TextBox { Location = new Point(22, 92), Size = new Size(210, 27) };
+            _txtFullName = new TextBox { Location = new Point(22, 93), Size = new Size(210, 27) };
             UITheme.StyleTextBox(_txtFullName);
 
             infoCard.Controls.Add(new Label { Text = "Email Address", UseMnemonic = false, Font = UITheme.FontSmall, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Location = new Point(246, 70), AutoSize = true });
-            _txtEmail = new TextBox { Location = new Point(246, 92), Size = new Size(220, 27) };
+            _txtEmail = new TextBox { Location = new Point(246, 93), Size = new Size(220, 27) };
             UITheme.StyleTextBox(_txtEmail);
 
             var btnSaveProfile = new GradientButton
             {
                 Text = "Save Personal Details",
-                Location = new Point(22, 134),
+                Location = new Point(22, 136),
                 Size = new Size(200, 36),
                 CornerRadius = 9,
                 GradientStart = UITheme.TealGlow,
@@ -138,9 +142,13 @@ namespace InventoryManagementSystem.Forms
                 Font = UITheme.FontSmall,
                 ForeColor = UITheme.TextSecondary,
                 BackColor = Color.Transparent,
-                Location = new Point(495, 42),
-                MaximumSize = new Size(440, 0),
+                Location = new Point(492, 34),
+                MaximumSize = new Size(560, 0),
                 AutoSize = true
+            };
+            infoCard.Resize += (s, e) =>
+            {
+                _lblRoleSummary.MaximumSize = new Size(Math.Max(340, infoCard.ClientSize.Width - 512), 0);
             };
 
             infoCard.Controls.Add(_lblProfileMeta);
@@ -153,12 +161,14 @@ namespace InventoryManagementSystem.Forms
             // Bottom Card: Change Password
             var pwdCard = UITheme.CreateCardPanel();
             pwdCard.Dock = DockStyle.Fill;
+            pwdCard.AutoScroll = true;
 
             int x = 22;
             int y = 16;
             pwdCard.Controls.Add(new Label
             {
                 Text = "Change Password",
+                UseMnemonic = false,
                 Font = UITheme.FontSectionHeader,
                 ForeColor = UITheme.TextPrimary,
                 BackColor = Color.Transparent,
@@ -167,22 +177,22 @@ namespace InventoryManagementSystem.Forms
             });
             y += 34;
 
-            pwdCard.Controls.Add(new Label { Text = "Current Password", Font = UITheme.FontSmall, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Location = new Point(x, y), AutoSize = true });
-            y += 19;
+            pwdCard.Controls.Add(new Label { Text = "Current Password", UseMnemonic = false, Font = UITheme.FontSmall, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Location = new Point(x, y), AutoSize = true });
+            y += 22;
             _txtCurrentPwd = new TextBox { Location = new Point(x, y), Size = new Size(340, 28), UseSystemPasswordChar = true };
             UITheme.StyleTextBox(_txtCurrentPwd);
             pwdCard.Controls.Add(_txtCurrentPwd);
             y += 38;
 
-            pwdCard.Controls.Add(new Label { Text = "New Password", Font = UITheme.FontSmall, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Location = new Point(x, y), AutoSize = true });
-            y += 19;
+            pwdCard.Controls.Add(new Label { Text = "New Password", UseMnemonic = false, Font = UITheme.FontSmall, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Location = new Point(x, y), AutoSize = true });
+            y += 22;
             _txtNewPwd = new TextBox { Location = new Point(x, y), Size = new Size(340, 28), UseSystemPasswordChar = true, PlaceholderText = "Minimum 6 characters" };
             UITheme.StyleTextBox(_txtNewPwd);
             pwdCard.Controls.Add(_txtNewPwd);
             y += 38;
 
-            pwdCard.Controls.Add(new Label { Text = "Confirm New Password", Font = UITheme.FontSmall, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Location = new Point(x, y), AutoSize = true });
-            y += 19;
+            pwdCard.Controls.Add(new Label { Text = "Confirm New Password", UseMnemonic = false, Font = UITheme.FontSmall, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Location = new Point(x, y), AutoSize = true });
+            y += 22;
             _txtConfirmPwd = new TextBox { Location = new Point(x, y), Size = new Size(340, 28), UseSystemPasswordChar = true };
             UITheme.StyleTextBox(_txtConfirmPwd);
             pwdCard.Controls.Add(_txtConfirmPwd);
@@ -237,8 +247,16 @@ namespace InventoryManagementSystem.Forms
             _txtEmail.Text = user.EmailAddress;
 
             _lblRoleSummary.Text = user.IsAdmin
-                ? "Permissions (Admin):\n• Full access to Products, Categories, Suppliers, Stock Adjustments\n• View All Transactions, All Reports, Complete Activity History\n• User Management, Backup & Restore, System Settings"
-                : "Permissions (Inventory Staff — User):\n• View & Search Products (read-only), Record Stock In & Stock Out\n• View Own Recorded Transactions, Own Activities & Permitted Reports\n• Update Personal Details & Change Own Password\n• Restricted: Master Product Edits, Categories, Suppliers, Users, Settings";
+                ? "Permissions (Administrator):\n" +
+                  "• Full access to Products, Categories, Suppliers & Adjustments\n" +
+                  "• View all transactions, all reports & complete Activity History\n" +
+                  "• Manage user accounts, backups, restores & system settings"
+                : "Permissions (Inventory Staff):\n" +
+                  "• View & search products (read-only)\n" +
+                  "• Record Stock In & Stock Out transactions\n" +
+                  "• View own transactions, own activities & permitted reports\n" +
+                  "• Update personal details & change own password\n" +
+                  "• Restricted: Product edits, Categories, Suppliers, Users & Settings";
         }
 
         private void BtnSaveProfile_Click(object? sender, EventArgs e)

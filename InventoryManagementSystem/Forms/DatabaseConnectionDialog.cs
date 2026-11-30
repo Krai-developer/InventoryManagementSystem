@@ -80,7 +80,7 @@ namespace InventoryManagementSystem.Forms
                 Font = UITheme.FontWelcome,
                 ForeColor = Color.White,
                 BackColor = Color.Transparent,
-                Location = new Point(28, 22),
+                Location = new Point(28, 18),
                 AutoSize = true
             };
             lblTitle.MouseDown += DragWindow;
@@ -93,7 +93,8 @@ namespace InventoryManagementSystem.Forms
                 Font = UITheme.FontSmall,
                 ForeColor = UITheme.SidebarTextMuted,
                 BackColor = Color.Transparent,
-                Location = new Point(30, 64),
+                Location = new Point(30, 66),
+                MaximumSize = new Size(Width - 60, 0),
                 AutoSize = true
             };
             Controls.Add(lblSub);
@@ -180,13 +181,14 @@ namespace InventoryManagementSystem.Forms
 
             var lnkDownloadLocalDb = new LinkLabel
             {
-                Text = "Need SQL Server on this PC? Download free Microsoft SQL Server Express / LocalDB ->",
+                Text = "Need SQL Server on this PC? Download Microsoft SQL Server Express / LocalDB",
                 UseMnemonic = false,
                 Font = UITheme.FontSmall,
                 LinkColor = UITheme.ElectricBlue,
                 ActiveLinkColor = Color.White,
                 BackColor = Color.Transparent,
-                Location = new Point(x, card.Height - 64),
+                Location = new Point(x, card.Height - 72),
+                MaximumSize = new Size(w, 0),
                 AutoSize = true
             };
             lnkDownloadLocalDb.LinkClicked += (s, e) =>

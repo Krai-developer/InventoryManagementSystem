@@ -93,15 +93,23 @@ namespace InventoryManagementSystem.Forms
                 RowCount = 4,
                 BackColor = Color.Transparent
             };
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 68F));   // Row 0: Welcome Header (High-DPI safe)
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 108F));  // Row 1: 4 Summary Cards
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));        // Row 0: Welcome Header (High-DPI auto-height)
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 114F));  // Row 1: 4 Summary Cards
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));   // Row 2: Inventory List + Right Panels
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 152F));  // Row 3: Bottom Activity + Info Card
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 156F));  // Row 3: Bottom Activity + Info Card
 
             // =================================================================
             // ROW 0: DASHBOARD WELCOME HEADER
             // =================================================================
-            var headerPanel = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
+            var headerPanel = new Panel
+            {
+                Dock = DockStyle.Fill,
+                MinimumSize = new Size(0, 68),
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Margin = new Padding(0, 0, 0, 6),
+                BackColor = Color.Transparent
+            };
             headerPanel.Paint += (s, e) =>
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
@@ -133,6 +141,17 @@ namespace InventoryManagementSystem.Forms
                 }
             };
 
+            var welcomeStack = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.TopDown,
+                WrapContents = false,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                BackColor = Color.Transparent,
+                Location = new Point(14, 0),
+                Padding = new Padding(0, 0, 0, 4)
+            };
+
             _lblWelcome = new Label
             {
                 Text = "Welcome back!",
@@ -140,7 +159,7 @@ namespace InventoryManagementSystem.Forms
                 Font = UITheme.FontWelcome,
                 ForeColor = UITheme.TextPrimary,
                 BackColor = Color.Transparent,
-                Location = new Point(14, 0),
+                Margin = new Padding(0, 0, 0, 2),
                 AutoSize = true
             };
 
@@ -151,9 +170,12 @@ namespace InventoryManagementSystem.Forms
                 Font = UITheme.FontSmall,
                 ForeColor = UITheme.TextMuted,
                 BackColor = Color.Transparent,
-                Location = new Point(16, 41),
+                Margin = new Padding(2, 0, 0, 0),
                 AutoSize = true
             };
+
+            welcomeStack.Controls.Add(_lblWelcome);
+            welcomeStack.Controls.Add(_lblWelcomeSub);
 
             _lblAdminName = new Label
             {
@@ -182,8 +204,7 @@ namespace InventoryManagementSystem.Forms
                 Size = new Size(262, 22)
             };
 
-            headerPanel.Controls.Add(_lblWelcome);
-            headerPanel.Controls.Add(_lblWelcomeSub);
+            headerPanel.Controls.Add(welcomeStack);
             headerPanel.Controls.Add(_lblAdminName);
             headerPanel.Controls.Add(_lblDateTime);
             root.Controls.Add(headerPanel, 0, 0);
@@ -562,9 +583,9 @@ namespace InventoryManagementSystem.Forms
 
             var btnManage = new GradientButton
             {
-                Text = "Manage Inventory  ->",
-                Location = new Point(110, 96),
-                Size = new Size(176, 34),
+                Text = "Manage Inventory  ›",
+                Location = new Point(110, 98),
+                Size = new Size(182, 34),
                 CornerRadius = 17,
                 GradientStart = UITheme.ElectricBlue,
                 GradientEnd = UITheme.PrimaryBlue
@@ -598,47 +619,71 @@ namespace InventoryManagementSystem.Forms
 
             var iconBox = new Panel
             {
-                Location = new Point(16, 20),
+                Location = new Point(16, 22),
                 Size = new Size(52, 52),
                 BackColor = Color.Transparent
             };
             iconBox.Paint += (s, e) => PaintKpiIcon(e.Graphics, iconKind, glowColor);
 
+            var textStack = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.TopDown,
+                WrapContents = false,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                BackColor = Color.Transparent,
+                Location = new Point(78, 12),
+                Margin = new Padding(0)
+            };
+
             valueLabel = new Label
             {
                 Text = initialValue,
+                UseMnemonic = false,
                 Font = UITheme.FontCardValue,
                 ForeColor = UITheme.TextPrimary,
                 BackColor = Color.Transparent,
-                Location = new Point(80, 16),
+                Margin = new Padding(0),
                 AutoSize = true
             };
 
             var lblCaption = new Label
             {
                 Text = labelText,
+                UseMnemonic = false,
                 Font = UITheme.FontCardLabel,
                 ForeColor = UITheme.TextSecondary,
                 BackColor = Color.Transparent,
-                Location = new Point(82, 54),
+                Margin = new Padding(2, 0, 0, 0),
                 AutoSize = true
             };
 
-            metaLabel = new Label
+            textStack.Controls.Add(valueLabel);
+            textStack.Controls.Add(lblCaption);
+
+            var metaLbl = new Label
             {
                 Text = metaText,
+                UseMnemonic = false,
                 Font = new Font("Segoe UI", 8F, FontStyle.Regular),
                 ForeColor = glowColor,
                 BackColor = Color.Transparent,
-                Anchor = AnchorStyles.Bottom | AnchorStyles.Right,
-                Location = new Point(card.Width - 110, card.Height - 28),
-                AutoSize = true
+                TextAlign = ContentAlignment.MiddleRight,
+                Size = new Size(146, 20),
+                Location = new Point(Math.Max(80, card.ClientSize.Width - 160), Math.Max(60, card.ClientSize.Height - 28)),
+                Anchor = AnchorStyles.Bottom | AnchorStyles.Right
             };
+            card.Resize += (s, e) =>
+            {
+                metaLbl.Location = new Point(
+                    Math.Max(80, card.ClientSize.Width - metaLbl.Width - 14),
+                    Math.Max(60, card.ClientSize.Height - metaLbl.Height - 8));
+            };
+            metaLabel = metaLbl;
 
             card.Controls.Add(iconBox);
-            card.Controls.Add(valueLabel);
-            card.Controls.Add(lblCaption);
-            card.Controls.Add(metaLabel);
+            card.Controls.Add(textStack);
+            card.Controls.Add(metaLbl);
             return card;
         }
 
@@ -650,48 +695,72 @@ namespace InventoryManagementSystem.Forms
 
             var iconBox = new Panel
             {
-                Location = new Point(16, 20),
+                Location = new Point(16, 22),
                 Size = new Size(52, 52),
                 BackColor = Color.Transparent
             };
             iconBox.Paint += (s, e) => PaintKpiIcon(e.Graphics, "WARNING", UITheme.WarningAmber);
 
+            var textStack = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.TopDown,
+                WrapContents = false,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                BackColor = Color.Transparent,
+                Location = new Point(78, 12),
+                Margin = new Padding(0)
+            };
+
             _lblLowStockValue = new Label
             {
                 Text = "0",
+                UseMnemonic = false,
                 Font = UITheme.FontCardValue,
                 ForeColor = UITheme.TextPrimary,
                 BackColor = Color.Transparent,
-                Location = new Point(80, 16),
+                Margin = new Padding(0),
                 AutoSize = true
             };
 
             var lblCaption = new Label
             {
                 Text = "Low Stock Items",
+                UseMnemonic = false,
                 Font = UITheme.FontCardLabel,
                 ForeColor = UITheme.TextSecondary,
                 BackColor = Color.Transparent,
-                Location = new Point(82, 54),
+                Margin = new Padding(2, 0, 0, 0),
                 AutoSize = true
             };
 
+            textStack.Controls.Add(_lblLowStockValue);
+            textStack.Controls.Add(lblCaption);
+
             var lnkDetails = new LinkLabel
             {
-                Text = "View Details ->",
-                Font = new Font("Segoe UI Semibold", 8F, FontStyle.Bold),
+                Text = "View Details ›",
+                UseMnemonic = false,
+                Font = new Font("Segoe UI Semibold", 8.25F, FontStyle.Bold),
                 LinkColor = Color.FromArgb(251, 191, 36),
                 ActiveLinkColor = Color.White,
                 BackColor = Color.Transparent,
+                TextAlign = ContentAlignment.MiddleRight,
+                Size = new Size(132, 20),
+                Location = new Point(Math.Max(80, card.ClientSize.Width - 146), Math.Max(60, card.ClientSize.Height - 28)),
                 Anchor = AnchorStyles.Bottom | AnchorStyles.Right,
-                Location = new Point(card.Width - 102, card.Height - 28),
-                AutoSize = true
+                Cursor = Cursors.Hand
+            };
+            card.Resize += (s, e) =>
+            {
+                lnkDetails.Location = new Point(
+                    Math.Max(80, card.ClientSize.Width - lnkDetails.Width - 14),
+                    Math.Max(60, card.ClientSize.Height - lnkDetails.Height - 8));
             };
             lnkDetails.LinkClicked += (s, e) => NavigateToLowStockRequested?.Invoke();
 
             card.Controls.Add(iconBox);
-            card.Controls.Add(_lblLowStockValue);
-            card.Controls.Add(lblCaption);
+            card.Controls.Add(textStack);
             card.Controls.Add(lnkDetails);
             return card;
         }
@@ -727,20 +796,23 @@ namespace InventoryManagementSystem.Forms
             {
                 using (SolidBrush b = new SolidBrush(Color.FromArgb(245, 158, 11)))
                 {
-                    g.FillPolygon(b, new[] { new PointF(26, 13), new PointF(39, 36), new PointF(13, 36) });
+                    g.FillPolygon(b, new[] { new PointF(26, 12), new PointF(39, 35), new PointF(13, 35) });
                 }
-                using (Font f = new Font("Segoe UI", 12F, FontStyle.Bold))
-                using (SolidBrush dark = new SolidBrush(Color.FromArgb(24, 18, 8)))
+                // DPI-independent vector exclamation mark centered inside the warning triangle
+                using (Pen bangStem = new Pen(Color.FromArgb(24, 18, 8), 2.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                using (SolidBrush bangDot = new SolidBrush(Color.FromArgb(24, 18, 8)))
                 {
-                    g.DrawString("!", f, dark, 21.5f, 17.5f);
+                    g.DrawLine(bangStem, 26f, 19.5f, 26f, 27.5f);
+                    g.FillEllipse(bangDot, 24.5f, 30.2f, 3f, 3f);
                 }
             }
             else
             {
-                using (Font f = new Font("Segoe UI", 16F, FontStyle.Bold))
+                using (Font f = new Font("Segoe UI", 21F, FontStyle.Bold, GraphicsUnit.Pixel))
                 using (SolidBrush white = new SolidBrush(Color.White))
+                using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
                 {
-                    g.DrawString("₱", f, white, 16.5f, 11.5f);
+                    g.DrawString("₱", f, white, new RectangleF(4, 4, 44, 44), sf);
                 }
             }
         }

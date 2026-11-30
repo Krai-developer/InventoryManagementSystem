@@ -47,7 +47,7 @@ namespace InventoryManagementSystem.Forms
                 RowCount = 2,
                 BackColor = Color.Transparent
             };
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 108F));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 114F));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
             var filterCard = UITheme.CreateCardPanel();
@@ -57,6 +57,7 @@ namespace InventoryManagementSystem.Forms
             _lblTitle = new Label
             {
                 Text = SessionManager.IsAdmin ? "All Stock Transactions" : "My Stock Transaction History",
+                UseMnemonic = false,
                 Font = UITheme.FontSectionHeader,
                 ForeColor = UITheme.TextPrimary,
                 BackColor = Color.Transparent,
@@ -67,71 +68,112 @@ namespace InventoryManagementSystem.Forms
             _lblCount = new Label
             {
                 Text = "0 records",
+                UseMnemonic = false,
                 Font = UITheme.FontSmall,
                 ForeColor = UITheme.ElectricBlue,
                 BackColor = Color.Transparent,
+                TextAlign = ContentAlignment.MiddleRight,
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                Location = new Point(filterCard.Width - 140, 12),
-                AutoSize = true
+                Location = new Point(filterCard.Width - 176, 12),
+                Size = new Size(160, 20)
+            };
+
+            var filterRow = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                BackColor = Color.Transparent,
+                Location = new Point(14, 38),
+                Margin = new Padding(0)
             };
 
             _txtSearch = new TextBox
             {
-                Location = new Point(16, 40),
-                Size = new Size(220, 27),
+                Size = new Size(205, 27),
+                Margin = new Padding(0, 2, 10, 0),
                 PlaceholderText = "Search SKU, product, ref, notes..."
             };
             UITheme.StyleTextBox(_txtSearch);
             _txtSearch.TextChanged += (s, e) => LoadHistory();
+            filterRow.Controls.Add(_txtSearch);
 
             _cboType = new ComboBox
             {
                 DropDownStyle = ComboBoxStyle.DropDownList,
-                Location = new Point(246, 40),
-                Size = new Size(125, 27)
+                Size = new Size(122, 27),
+                Margin = new Padding(0, 2, 12, 0)
             };
             UITheme.StyleComboBox(_cboType);
             _cboType.Items.AddRange(new object[] { "All Types", "Stock In", "Stock Out", "Adjustment" });
             _cboType.SelectedIndex = 0;
             _cboType.SelectedIndexChanged += (s, e) => LoadHistory();
+            filterRow.Controls.Add(_cboType);
 
-            filterCard.Controls.Add(new Label
+            filterRow.Controls.Add(new Label
             {
                 Text = "From:",
+                UseMnemonic = false,
                 Font = UITheme.FontSmall,
                 ForeColor = UITheme.TextMuted,
                 BackColor = Color.Transparent,
-                Location = new Point(384, 45),
+                Margin = new Padding(0, 6, 5, 0),
                 AutoSize = true
             });
 
             _dtpFrom = new DateTimePicker
             {
                 Format = DateTimePickerFormat.Short,
-                Location = new Point(426, 41),
-                Size = new Size(110, 27),
+                Font = UITheme.FontRegular,
+                Size = new Size(122, 27),
+                Margin = new Padding(0, 2, 12, 0),
                 Value = DateTime.Today.AddMonths(-1)
             };
             _dtpFrom.ValueChanged += (s, e) => LoadHistory();
+            filterRow.Controls.Add(_dtpFrom);
 
-            filterCard.Controls.Add(new Label
+            filterRow.Controls.Add(new Label
             {
                 Text = "To:",
+                UseMnemonic = false,
                 Font = UITheme.FontSmall,
                 ForeColor = UITheme.TextMuted,
                 BackColor = Color.Transparent,
-                Location = new Point(546, 45),
+                Margin = new Padding(0, 6, 5, 0),
                 AutoSize = true
             });
 
             _dtpTo = new DateTimePicker
             {
                 Format = DateTimePickerFormat.Short,
-                Location = new Point(572, 41),
-                Size = new Size(110, 27),
+                Font = UITheme.FontRegular,
+                Size = new Size(122, 27),
+                Margin = new Padding(0, 2, 12, 0),
                 Value = DateTime.Today
             };
             _dtpTo.ValueChanged += (s, e) => LoadHistory();
+            filterRow.Controls.Add(_dtpTo);
+
+            var btnDetails = new Button
+            {
+                Text = "View Details",
+                Size = new Size(106, 28),
+                Margin = new Padding(0, 1, 8, 0)
+            };
+            UITheme.StyleSecondaryButton(btnDetails);
+            btnDetails.Click += (s, e) => ShowSelectedTransactionDetails();
+            filterRow.Controls.Add(btnDetails);
+
+            var btnRefresh = new Button
+            {
+                Text = "Refresh",
+                Size = new Size(84, 28),
+                Margin = new Padding(0, 1, 0, 0)
+            };
+            UITheme.StyleSecondaryButton(btnRefresh);
+            btnRefresh.Click += (s, e) => LoadHistory();
+            filterRow.Controls.Add(btnRefresh);
 
             _chkOnlyMine = new CheckBox
             {
@@ -139,40 +181,17 @@ namespace InventoryManagementSystem.Forms
                 Font = UITheme.FontSmall,
                 ForeColor = UITheme.TextSecondary,
                 BackColor = Color.Transparent,
-                Location = new Point(16, 74),
+                Location = new Point(16, 76),
                 AutoSize = true,
                 Cursor = Cursors.Hand,
                 Visible = SessionManager.IsAdmin
             };
             _chkOnlyMine.CheckedChanged += (s, e) => LoadHistory();
 
-            var btnDetails = new Button
-            {
-                Text = "View Details",
-                Location = new Point(696, 40),
-                Size = new Size(108, 28)
-            };
-            UITheme.StyleSecondaryButton(btnDetails);
-            btnDetails.Click += (s, e) => ShowSelectedTransactionDetails();
-
-            var btnRefresh = new Button
-            {
-                Text = "Refresh",
-                Location = new Point(812, 40),
-                Size = new Size(86, 28)
-            };
-            UITheme.StyleSecondaryButton(btnRefresh);
-            btnRefresh.Click += (s, e) => LoadHistory();
-
             filterCard.Controls.Add(_lblTitle);
             filterCard.Controls.Add(_lblCount);
-            filterCard.Controls.Add(_txtSearch);
-            filterCard.Controls.Add(_cboType);
-            filterCard.Controls.Add(_dtpFrom);
-            filterCard.Controls.Add(_dtpTo);
+            filterCard.Controls.Add(filterRow);
             filterCard.Controls.Add(_chkOnlyMine);
-            filterCard.Controls.Add(btnDetails);
-            filterCard.Controls.Add(btnRefresh);
             layout.Controls.Add(filterCard, 0, 0);
 
             var gridCard = UITheme.CreateCardPanel();

@@ -840,6 +840,7 @@ namespace InventoryManagementSystem.Theme
                         fc == ElectricBlue || fc == PrimaryBlue || fc == TealGlow ||
                         fc == SuccessGreen || fc == WarningAmber || fc == DangerRed ||
                         fc == PurpleAccent ||
+                        (fc.B > 220 && fc.R < 140) ||                 // sky-blue badge/accent
                         (fc.R > 200 && fc.G < 130 && fc.B < 130) ||   // soft red error/alert
                         (fc.R > 220 && fc.G > 150 && fc.B < 80);      // amber highlight
 
