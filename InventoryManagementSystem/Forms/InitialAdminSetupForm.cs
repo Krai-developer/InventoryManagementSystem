@@ -33,6 +33,7 @@ namespace InventoryManagementSystem.Forms
         public InitialAdminSetupForm()
         {
             Text = "Initial Administrator Setup — Inventory Pro";
+            UITheme.ApplyWindowIcon(this);
             FormBorderStyle = FormBorderStyle.None;
             Size = new Size(510, 708);
             StartPosition = FormStartPosition.CenterScreen;

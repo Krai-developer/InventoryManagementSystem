@@ -30,6 +30,7 @@ namespace InventoryManagementSystem.Forms
         public DatabaseConnectionDialog(string initialError)
         {
             Text = "Database Setup & Connection — Inventory Pro";
+            UITheme.ApplyWindowIcon(this);
             FormBorderStyle = FormBorderStyle.None;
             Size = new Size(540, 470);
             StartPosition = FormStartPosition.CenterScreen;

@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
 using Microsoft.Data.SqlClient;
 using InventoryManagementSystem.Models;
 using InventoryManagementSystem.Security;
@@ -300,6 +303,288 @@ namespace InventoryManagementSystem.Database
                 }
                 return deleted;
             }
+        }
+
+        public bool ImportProductsFromCsv(
+            string csvFilePath,
+            out int importedCount,
+            out int skippedCount,
+            out string message)
+        {
+            SessionManager.RequireAdmin("import products from CSV");
+            importedCount = 0;
+            skippedCount = 0;
+
+            if (string.IsNullOrWhiteSpace(csvFilePath) || !File.Exists(csvFilePath))
+            {
+                message = "Selected CSV file does not exist.";
+                return false;
+            }
+
+            string[] lines = File.ReadAllLines(csvFilePath);
+            if (lines.Length < 2)
+            {
+                message = "CSV file must contain a header row and at least one product row.";
+                return false;
+            }
+
+            List<string> headers = ParseCsvLine(lines[0]);
+            int FindCol(params string[] names)
+            {
+                for (int i = 0; i < headers.Count; i++)
+                {
+                    string h = headers[i].Trim();
+                    foreach (var n in names)
+                    {
+                        if (string.Equals(h, n, StringComparison.OrdinalIgnoreCase))
+                            return i;
+                    }
+                }
+                return -1;
+            }
+
+            int idxSku   = FindCol("SKU", "Product SKU", "Product ID / SKU", "Code");
+            int idxName  = FindCol("ProductName", "Product Name", "Name", "Item");
+            int idxCat   = FindCol("Category", "CategoryName", "Category Name");
+            int idxSup   = FindCol("Supplier", "SupplierName", "Supplier Name");
+            int idxCost  = FindCol("PurchasePrice", "Purchase Price", "Cost", "Cost (₱)", "Cost Price");
+            int idxPrice = FindCol("UnitPrice", "Unit Price", "Selling Price", "Price", "Price (₱)", "Selling Price (₱)");
+            int idxQty   = FindCol("QuantityInStock", "Quantity", "Qty", "Opening Stock", "Stock");
+            int idxMin   = FindCol("ReorderLevel", "Min Stock", "Min Stock Level", "Reorder Level");
+            int idxDesc  = FindCol("Description", "Notes", "Details");
+
+            if (idxSku < 0 || idxName < 0)
+            {
+                message = "CSV header must include at least 'SKU' and 'ProductName' (or 'Product Name') columns.";
+                return false;
+            }
+
+            int? actorUserId = SessionManager.CurrentUser?.UserID;
+            string actorLabel = SessionManager.CurrentActorLabel;
+
+            using (SqlConnection conn = DbConnection.GetConnection())
+            {
+                conn.Open();
+                using (SqlTransaction tx = conn.BeginTransaction())
+                {
+                    try
+                    {
+                        for (int lineIdx = 1; lineIdx < lines.Length; lineIdx++)
+                        {
+                            string raw = lines[lineIdx];
+                            if (string.IsNullOrWhiteSpace(raw))
+                                continue;
+
+                            List<string> cols = ParseCsvLine(raw);
+                            string GetCol(int idx) => idx >= 0 && idx < cols.Count ? cols[idx].Trim() : string.Empty;
+
+                            string sku = GetCol(idxSku);
+                            string name = GetCol(idxName);
+                            if (string.IsNullOrWhiteSpace(sku) || string.IsNullOrWhiteSpace(name))
+                            {
+                                skippedCount++;
+                                continue;
+                            }
+
+                            // Skip duplicate SKUs safely
+                            using (SqlCommand dupCmd = new SqlCommand("SELECT COUNT(*) FROM dbo.Products WHERE SKU = @SKU;", conn, tx))
+                            {
+                                dupCmd.Parameters.AddWithValue("@SKU", sku);
+                                if (Convert.ToInt32(dupCmd.ExecuteScalar()) > 0)
+                                {
+                                    skippedCount++;
+                                    continue;
+                                }
+                            }
+
+                            string catName = GetCol(idxCat);
+                            if (string.IsNullOrWhiteSpace(catName)) catName = "General";
+                            int categoryId = ResolveOrCreateCategory(conn, tx, catName);
+
+                            string supName = GetCol(idxSup);
+                            int? supplierId = null;
+                            if (!string.IsNullOrWhiteSpace(supName) && supName != "-" && !string.Equals(supName, "(None)", StringComparison.OrdinalIgnoreCase))
+                            {
+                                supplierId = ResolveOrCreateSupplier(conn, tx, supName);
+                            }
+                            else
+                            {
+                                supName = string.Empty;
+                            }
+
+                            decimal cost = ParseDecimalClean(GetCol(idxCost), 0m);
+                            decimal price = ParseDecimalClean(GetCol(idxPrice), 0m);
+                            int qty = Math.Max(0, ParseIntClean(GetCol(idxQty), 0));
+                            int reorder = Math.Max(0, ParseIntClean(GetCol(idxMin), 10));
+                            string desc = GetCol(idxDesc);
+
+                            int newProductId;
+                            using (SqlCommand insCmd = new SqlCommand(@"
+                                INSERT INTO dbo.Products
+                                    (SKU, ProductName, Description, CategoryID, SupplierID, PurchasePrice, UnitPrice,
+                                     QuantityInStock, ReorderLevel, SupplierName, ImagePath, IsActive, CreatedAt)
+                                VALUES
+                                    (@SKU, @ProductName, @Description, @CategoryID, @SupplierID, @PurchasePrice, @UnitPrice,
+                                     @QuantityInStock, @ReorderLevel, @SupplierName, NULL, 1, GETDATE());
+                                SELECT CAST(SCOPE_IDENTITY() AS INT);", conn, tx))
+                            {
+                                insCmd.Parameters.AddWithValue("@SKU", sku);
+                                insCmd.Parameters.AddWithValue("@ProductName", name);
+                                insCmd.Parameters.AddWithValue("@Description", string.IsNullOrWhiteSpace(desc) ? DBNull.Value : desc);
+                                insCmd.Parameters.AddWithValue("@CategoryID", categoryId);
+                                insCmd.Parameters.AddWithValue("@SupplierID", supplierId.HasValue ? supplierId.Value : DBNull.Value);
+                                insCmd.Parameters.AddWithValue("@PurchasePrice", Math.Max(0m, cost));
+                                insCmd.Parameters.AddWithValue("@UnitPrice", Math.Max(0m, price));
+                                insCmd.Parameters.AddWithValue("@QuantityInStock", qty);
+                                insCmd.Parameters.AddWithValue("@ReorderLevel", reorder);
+                                insCmd.Parameters.AddWithValue("@SupplierName", string.IsNullOrWhiteSpace(supName) ? DBNull.Value : supName);
+                                newProductId = Convert.ToInt32(insCmd.ExecuteScalar());
+                            }
+
+                            if (qty > 0)
+                            {
+                                using (SqlCommand txCmd = new SqlCommand(@"
+                                    INSERT INTO dbo.StockTransactions
+                                        (ProductID, SupplierID, UserID, TransactionType, Quantity, PreviousStock, NewStock, ReferenceNo, Remarks, PerformedBy, TransactionDate)
+                                    VALUES
+                                        (@ProductID, @SupplierID, @UserID, N'IN', @Quantity, 0, @NewStock, N'CSV-IMPORT', N'Imported via CSV', @PerformedBy, GETDATE());", conn, tx))
+                                {
+                                    txCmd.Parameters.AddWithValue("@ProductID", newProductId);
+                                    txCmd.Parameters.AddWithValue("@SupplierID", supplierId.HasValue ? supplierId.Value : DBNull.Value);
+                                    txCmd.Parameters.AddWithValue("@UserID", actorUserId.HasValue ? actorUserId.Value : DBNull.Value);
+                                    txCmd.Parameters.AddWithValue("@Quantity", qty);
+                                    txCmd.Parameters.AddWithValue("@NewStock", qty);
+                                    txCmd.Parameters.AddWithValue("@PerformedBy", actorLabel);
+                                    txCmd.ExecuteNonQuery();
+                                }
+                            }
+
+                            importedCount++;
+                        }
+
+                        tx.Commit();
+                    }
+                    catch (Exception ex)
+                    {
+                        try { tx.Rollback(); } catch { }
+                        message = $"CSV import failed and was rolled back:\n{ex.Message}";
+                        return false;
+                    }
+                }
+            }
+
+            ActivityLogRepository.LogSafe(
+                "CSV Import",
+                Path.GetFileName(csvFilePath),
+                $"Imported {importedCount} product(s); skipped {skippedCount} duplicate/blank row(s).");
+
+            message = $"CSV Import Complete.\n\nImported: {importedCount} product(s)\nSkipped (duplicate SKU / empty): {skippedCount}";
+            return true;
+        }
+
+        private static int ResolveOrCreateCategory(SqlConnection conn, SqlTransaction tx, string categoryName)
+        {
+            using (SqlCommand sel = new SqlCommand("SELECT CategoryID FROM dbo.Categories WHERE LOWER(CategoryName) = LOWER(@Name);", conn, tx))
+            {
+                sel.Parameters.AddWithValue("@Name", categoryName.Trim());
+                object? found = sel.ExecuteScalar();
+                if (found != null && found != DBNull.Value)
+                    return Convert.ToInt32(found);
+            }
+
+            using (SqlCommand ins = new SqlCommand(@"
+                INSERT INTO dbo.Categories (CategoryName, Description, CreatedAt)
+                VALUES (@Name, N'Created during CSV import', GETDATE());
+                SELECT CAST(SCOPE_IDENTITY() AS INT);", conn, tx))
+            {
+                ins.Parameters.AddWithValue("@Name", categoryName.Trim());
+                return Convert.ToInt32(ins.ExecuteScalar());
+            }
+        }
+
+        private static int ResolveOrCreateSupplier(SqlConnection conn, SqlTransaction tx, string supplierName)
+        {
+            using (SqlCommand sel = new SqlCommand("SELECT SupplierID FROM dbo.Suppliers WHERE LOWER(SupplierName) = LOWER(@Name);", conn, tx))
+            {
+                sel.Parameters.AddWithValue("@Name", supplierName.Trim());
+                object? found = sel.ExecuteScalar();
+                if (found != null && found != DBNull.Value)
+                    return Convert.ToInt32(found);
+            }
+
+            using (SqlCommand ins = new SqlCommand(@"
+                INSERT INTO dbo.Suppliers (SupplierName, CreatedAt)
+                VALUES (@Name, GETDATE());
+                SELECT CAST(SCOPE_IDENTITY() AS INT);", conn, tx))
+            {
+                ins.Parameters.AddWithValue("@Name", supplierName.Trim());
+                return Convert.ToInt32(ins.ExecuteScalar());
+            }
+        }
+
+        private static decimal ParseDecimalClean(string raw, decimal fallback)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return fallback;
+            string cleaned = raw.Replace("₱", "").Replace("$", "").Replace(",", "").Trim();
+            return decimal.TryParse(cleaned, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal v) ? v : fallback;
+        }
+
+        private static int ParseIntClean(string raw, int fallback)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return fallback;
+            string cleaned = raw.Replace(",", "").Trim();
+            return int.TryParse(cleaned, NumberStyles.Any, CultureInfo.InvariantCulture, out int v) ? v : fallback;
+        }
+
+        private static List<string> ParseCsvLine(string line)
+        {
+            var result = new List<string>();
+            if (line == null) return result;
+
+            var sb = new StringBuilder();
+            bool inQuotes = false;
+
+            for (int i = 0; i < line.Length; i++)
+            {
+                char c = line[i];
+                if (inQuotes)
+                {
+                    if (c == '"')
+                    {
+                        if (i + 1 < line.Length && line[i + 1] == '"')
+                        {
+                            sb.Append('"');
+                            i++;
+                        }
+                        else
+                        {
+                            inQuotes = false;
+                        }
+                    }
+                    else
+                    {
+                        sb.Append(c);
+                    }
+                }
+                else
+                {
+                    if (c == '"')
+                    {
+                        inQuotes = true;
+                    }
+                    else if (c == ',')
+                    {
+                        result.Add(sb.ToString());
+                        sb.Clear();
+                    }
+                    else
+                    {
+                        sb.Append(c);
+                    }
+                }
+            }
+            result.Add(sb.ToString());
+            return result;
         }
 
         private static Product MapProduct(SqlDataReader reader)

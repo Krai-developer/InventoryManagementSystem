@@ -111,8 +111,9 @@ namespace InventoryManagementSystem.Database
                                 TransactionID   INT IDENTITY(1,1) PRIMARY KEY,
                                 ProductID       INT NOT NULL,
                                 SupplierID      INT NULL,
+                                UserID          INT NULL,
                                 TransactionType NVARCHAR(10) NOT NULL CHECK (TransactionType IN ('IN', 'OUT', 'ADJUST')),
-                                Quantity        INT NOT NULL CHECK (Quantity > 0),
+                                Quantity        INT NOT NULL CHECK (Quantity >= 0),
                                 PreviousStock   INT NOT NULL,
                                 NewStock        INT NOT NULL,
                                 ReferenceNo     NVARCHAR(100) NULL,
@@ -208,7 +209,17 @@ namespace InventoryManagementSystem.Database
                             CREATE UNIQUE INDEX UX_Users_SingleAdmin
                             ON dbo.Users (Role)
                             WHERE Role = N'Admin';
-                        END";
+                        END
+
+                        -- Performance Indexes
+                        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Products_CategoryID' AND object_id = OBJECT_ID('dbo.Products'))
+                            CREATE INDEX IX_Products_CategoryID ON dbo.Products (CategoryID);
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_StockTransactions_ProductDate' AND object_id = OBJECT_ID('dbo.StockTransactions'))
+                            CREATE INDEX IX_StockTransactions_ProductDate ON dbo.StockTransactions (ProductID, TransactionDate DESC);
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ActivityLogs_Date' AND object_id = OBJECT_ID('dbo.ActivityLogs'))
+                            CREATE INDEX IX_ActivityLogs_Date ON dbo.ActivityLogs (ActivityDate DESC);";
 
                     using (SqlCommand cmd = new SqlCommand(schemaSql, conn))
                     {

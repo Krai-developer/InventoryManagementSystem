@@ -32,6 +32,7 @@ namespace InventoryManagementSystem.Forms
         public LoginForm()
         {
             Text = "Sign In — Inventory Pro";
+            UITheme.ApplyWindowIcon(this);
             FormBorderStyle = FormBorderStyle.None;
             Size = new Size(460, 540);
             StartPosition = FormStartPosition.CenterScreen;

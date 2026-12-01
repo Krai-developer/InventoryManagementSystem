@@ -75,6 +75,7 @@ namespace InventoryManagementSystem.Forms
             _ = dbStatusMessage;
 
             Text = "Inventory and Stock Management System";
+            UITheme.ApplyWindowIcon(this);
             FormBorderStyle = FormBorderStyle.None;
             Size = new Size(1380, 820);
             MinimumSize = new Size(1180, 720);

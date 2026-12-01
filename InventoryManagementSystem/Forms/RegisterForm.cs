@@ -35,6 +35,7 @@ namespace InventoryManagementSystem.Forms
         public RegisterForm()
         {
             Text = "Create Account — Inventory Pro";
+            UITheme.ApplyWindowIcon(this);
             FormBorderStyle = FormBorderStyle.None;
             Size = new Size(490, 682);
             StartPosition = FormStartPosition.CenterParent;

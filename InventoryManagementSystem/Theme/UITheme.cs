@@ -587,6 +587,25 @@ namespace InventoryManagementSystem.Theme
 
         public static string FormatCurrency(decimal amount) => $"₱{amount:N2}";
 
+        private static Icon? _cachedAppIcon;
+
+        public static void ApplyWindowIcon(Form form)
+        {
+            if (form == null) return;
+            try
+            {
+                _cachedAppIcon ??= Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+                if (_cachedAppIcon != null)
+                {
+                    form.Icon = _cachedAppIcon;
+                }
+            }
+            catch
+            {
+                // Ignore if running in headless test runner without associated icon
+            }
+        }
+
         public static Color BlendColor(Color baseColor, Color accent, float ratio)
         {
             int r = (int)(baseColor.R * (1 - ratio) + accent.R * ratio);

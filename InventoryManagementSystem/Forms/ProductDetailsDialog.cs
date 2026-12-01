@@ -25,6 +25,7 @@ namespace InventoryManagementSystem.Forms
             _product = product ?? throw new ArgumentNullException(nameof(product));
 
             Text = $"Product Details - {_product.SKU}";
+            UITheme.ApplyWindowIcon(this);
             Size = new Size(640, 535);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;

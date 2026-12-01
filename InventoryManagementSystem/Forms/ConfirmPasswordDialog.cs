@@ -43,6 +43,7 @@ namespace InventoryManagementSystem.Forms
             _requireConfirmation = requireConfirmation;
 
             Text = title;
+            UITheme.ApplyWindowIcon(this);
             FormBorderStyle = FormBorderStyle.None;
             Size = new Size(440, requireConfirmation ? 364 : 302);
             StartPosition = FormStartPosition.CenterParent;

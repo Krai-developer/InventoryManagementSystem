@@ -115,6 +115,7 @@ namespace InventoryManagementSystem.Forms
                 "Account Status Changed",
                 "User Deleted",
                 "Product Added",
+                "CSV Import",
                 "Product Updated",
                 "Product Deleted",
                 "Stock Received",

@@ -119,11 +119,22 @@ namespace InventoryManagementSystem.Forms
                 Size = new Size(200, 20)
             };
 
+            var filterFlow = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                BackColor = Color.Transparent,
+                Location = new Point(14, 36),
+                Margin = new Padding(0)
+            };
+
             _txtSearch = new TextBox
             {
-                PlaceholderText = "Search ID, SKU, name, or supplier...",
-                Location = new Point(16, 38),
-                Size = new Size(205, 27)
+                PlaceholderText = "Search ID, SKU, name...",
+                Size = new Size(182, 27),
+                Margin = new Padding(0, 2, 6, 0)
             };
             UITheme.StyleTextBox(_txtSearch);
             _txtSearch.TextChanged += (s, e) => ApplyFilters(showNotFoundMessage: false);
@@ -135,43 +146,47 @@ namespace InventoryManagementSystem.Forms
                     ApplyFilters(showNotFoundMessage: true);
                 }
             };
+            filterFlow.Controls.Add(_txtSearch);
 
             var btnFind = new GradientButton
             {
                 Text = "Search",
-                Location = new Point(227, 36),
-                Size = new Size(72, 29),
+                Size = new Size(68, 29),
+                Margin = new Padding(0, 0, 8, 0),
                 CornerRadius = 8,
                 GradientStart = UITheme.ElectricBlue,
                 GradientEnd = UITheme.PrimaryBlue
             };
             btnFind.Click += (s, e) => ApplyFilters(showNotFoundMessage: true);
+            filterFlow.Controls.Add(btnFind);
 
             _cboFilterCategory = new ComboBox
             {
                 DropDownStyle = ComboBoxStyle.DropDownList,
-                Location = new Point(306, 38),
-                Size = new Size(158, 27)
+                Size = new Size(142, 27),
+                Margin = new Padding(0, 2, 6, 0)
             };
             UITheme.StyleComboBox(_cboFilterCategory);
             _cboFilterCategory.SelectedIndexChanged += (s, e) => ApplyFilters(showNotFoundMessage: false);
+            filterFlow.Controls.Add(_cboFilterCategory);
 
             _cboFilterStatus = new ComboBox
             {
                 DropDownStyle = ComboBoxStyle.DropDownList,
-                Location = new Point(470, 38),
-                Size = new Size(134, 27)
+                Size = new Size(122, 27),
+                Margin = new Padding(0, 2, 6, 0)
             };
             UITheme.StyleComboBox(_cboFilterStatus);
             _cboFilterStatus.Items.AddRange(new object[] { "All Statuses", "In Stock", "Low Stock", "Out of Stock" });
             _cboFilterStatus.SelectedIndex = 0;
             _cboFilterStatus.SelectedIndexChanged += (s, e) => ApplyFilters(showNotFoundMessage: false);
+            filterFlow.Controls.Add(_cboFilterStatus);
 
             _btnResetSearch = new Button
             {
                 Text = "Reset",
-                Location = new Point(610, 36),
-                Size = new Size(64, 29)
+                Size = new Size(60, 29),
+                Margin = new Padding(0, 0, 6, 0)
             };
             UITheme.StyleSecondaryButton(_btnResetSearch);
             _btnResetSearch.Click += (s, e) =>
@@ -183,12 +198,26 @@ namespace InventoryManagementSystem.Forms
                 _suppressFilterEvents = false;
                 ApplyFilters(showNotFoundMessage: false);
             };
+            filterFlow.Controls.Add(_btnResetSearch);
+
+            var btnImportCsv = new GradientButton
+            {
+                Text = "Import CSV",
+                Size = new Size(92, 29),
+                Margin = new Padding(0, 0, 6, 0),
+                CornerRadius = 8,
+                GradientStart = UITheme.TealGlow,
+                GradientEnd = UITheme.SuccessGreen,
+                Visible = SessionManager.CanManageProducts
+            };
+            btnImportCsv.Click += BtnImportCsv_Click;
+            filterFlow.Controls.Add(btnImportCsv);
 
             var btnClearAll = new GradientButton
             {
                 Text = "Clear All",
-                Location = new Point(680, 36),
-                Size = new Size(80, 29),
+                Size = new Size(78, 29),
+                Margin = new Padding(0),
                 CornerRadius = 8,
                 GradientStart = Color.FromArgb(239, 68, 68),
                 GradientEnd = UITheme.DangerRed,
@@ -222,14 +251,10 @@ namespace InventoryManagementSystem.Forms
                     }
                 }
             };
+            filterFlow.Controls.Add(btnClearAll);
 
             searchCard.Controls.Add(_lblResultsCount);
-            searchCard.Controls.Add(_txtSearch);
-            searchCard.Controls.Add(btnFind);
-            searchCard.Controls.Add(_cboFilterCategory);
-            searchCard.Controls.Add(_cboFilterStatus);
-            searchCard.Controls.Add(_btnResetSearch);
-            searchCard.Controls.Add(btnClearAll);
+            searchCard.Controls.Add(filterFlow);
 
             var gridCard = UITheme.CreateCardPanel();
             gridCard.Dock = DockStyle.Fill;
@@ -988,6 +1013,45 @@ namespace InventoryManagementSystem.Forms
                 catch (Exception ex)
                 {
                     MessageBox.Show($"Error deleting product:\n{ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
+        }
+
+        private void BtnImportCsv_Click(object? sender, EventArgs e)
+        {
+            if (!SessionManager.CanManageProducts)
+            {
+                MessageBox.Show("Access denied: Only the Administrator can import products.",
+                    "Permission Denied", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            using (OpenFileDialog ofd = new OpenFileDialog())
+            {
+                ofd.Title = "Import Products from CSV (Columns: SKU, ProductName, Category, UnitPrice, Quantity, ReorderLevel)";
+                ofd.Filter = "CSV Files (*.csv)|*.csv|All Files (*.*)|*.*";
+
+                if (ofd.ShowDialog(FindForm()) != DialogResult.OK)
+                    return;
+
+                try
+                {
+                    bool ok = _productRepo.ImportProductsFromCsv(ofd.FileName, out int imported, out _, out string msg);
+                    if (ok)
+                    {
+                        RefreshData();
+                        InventoryChanged?.Invoke();
+                        MessageBox.Show(msg, "CSV Import", MessageBoxButtons.OK,
+                            imported > 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                    }
+                    else
+                    {
+                        MessageBox.Show(msg, "CSV Import Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Error importing CSV:\n{ex.Message}", "Import Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
         }

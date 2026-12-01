@@ -28,6 +28,7 @@ namespace InventoryManagementSystem.Forms
         private DateTimePicker _dtpTxDate = null!;
 
         private ComboBox _cboProduct = null!;
+        private TextBox _txtQuickSku = null!;
         private Label _lblSupplierCaption = null!;
         private ComboBox _cboSupplier = null!;
         private Panel _previewBox = null!;
@@ -127,7 +128,37 @@ namespace InventoryManagementSystem.Forms
                 AutoSize = true
             };
             _entryCard.Controls.Add(_lblFormBanner);
-            y += 34;
+            y += 32;
+
+            _entryCard.Controls.Add(CreateLabel("Quick SKU Lookup", 16, y));
+            y += 22;
+            _txtQuickSku = new TextBox
+            {
+                Location = new Point(16, y),
+                Size = new Size(262, 28),
+                PlaceholderText = "Scan or type SKU (e.g., P101) + Enter"
+            };
+            UITheme.StyleTextBox(_txtQuickSku);
+            _txtQuickSku.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode == Keys.Enter)
+                {
+                    e.SuppressKeyPress = true;
+                    LookupProductBySku();
+                }
+            };
+            _entryCard.Controls.Add(_txtQuickSku);
+
+            var btnFindSku = new Button
+            {
+                Text = "Find",
+                Location = new Point(286, y - 1),
+                Size = new Size(78, 29)
+            };
+            UITheme.StyleSecondaryButton(btnFindSku);
+            btnFindSku.Click += (s, e) => LookupProductBySku();
+            _entryCard.Controls.Add(btnFindSku);
+            y += 36;
 
             _entryCard.Controls.Add(CreateLabel("Product *", 16, y));
             y += 23;
@@ -305,6 +336,56 @@ namespace InventoryManagementSystem.Forms
                 Location = new Point(x, y),
                 AutoSize = true
             };
+        }
+
+        private void LookupProductBySku()
+        {
+            string query = (_txtQuickSku.Text ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(query))
+                return;
+
+            Product? matched = null;
+            foreach (var item in _cboProduct.Items)
+            {
+                if (item is Product p && string.Equals(p.SKU, query, StringComparison.OrdinalIgnoreCase))
+                {
+                    matched = p;
+                    break;
+                }
+            }
+
+            if (matched == null)
+            {
+                foreach (var item in _cboProduct.Items)
+                {
+                    if (item is Product p &&
+                        (p.SKU.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                         p.ProductName.Contains(query, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        matched = p;
+                        break;
+                    }
+                }
+            }
+
+            if (matched != null)
+            {
+                _cboProduct.SelectedValue = matched.ProductID;
+                UpdateProductPreview();
+                _txtQuickSku.Clear();
+                _numQuantity.Focus();
+                _numQuantity.Select(0, _numQuantity.Value.ToString().Length);
+            }
+            else
+            {
+                MessageBox.Show(
+                    $"No product found matching '{query}'.",
+                    "Product Not Found",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+                _txtQuickSku.SelectAll();
+                _txtQuickSku.Focus();
+            }
         }
 
         public void SetTransactionMode(string mode, int preselectedProductId = 0)
