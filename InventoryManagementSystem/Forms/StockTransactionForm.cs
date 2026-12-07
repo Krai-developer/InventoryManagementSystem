@@ -236,6 +236,7 @@ namespace InventoryManagementSystem.Forms
                 Size = new Size(168, 28),
                 Value = DateTime.Today
             };
+            UITheme.StyleDateTimePicker(_dtpTxDate);
             _entryCard.Controls.Add(_dtpTxDate);
             y += 38;
 

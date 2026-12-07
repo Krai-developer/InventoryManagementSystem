@@ -135,11 +135,13 @@ namespace InventoryManagementSystem.Forms
 
             filterRow.Controls.Add(new Label { Text = "From:", UseMnemonic = false, Font = UITheme.FontSmall, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Margin = new Padding(0, 6, 5, 0), AutoSize = true });
             _dtpFrom = new DateTimePicker { Format = DateTimePickerFormat.Short, Font = UITheme.FontRegular, Value = DateTime.Now.AddDays(-30), Size = new Size(122, 27), Margin = new Padding(0, 2, 12, 0) };
+            UITheme.StyleDateTimePicker(_dtpFrom);
             _dtpFrom.ValueChanged += (s, e) => LoadGrid();
             filterRow.Controls.Add(_dtpFrom);
 
             filterRow.Controls.Add(new Label { Text = "To:", UseMnemonic = false, Font = UITheme.FontSmall, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Margin = new Padding(0, 6, 5, 0), AutoSize = true });
             _dtpTo = new DateTimePicker { Format = DateTimePickerFormat.Short, Font = UITheme.FontRegular, Value = DateTime.Now, Size = new Size(122, 27), Margin = new Padding(0, 2, 12, 0) };
+            UITheme.StyleDateTimePicker(_dtpTo);
             _dtpTo.ValueChanged += (s, e) => LoadGrid();
             filterRow.Controls.Add(_dtpTo);
 

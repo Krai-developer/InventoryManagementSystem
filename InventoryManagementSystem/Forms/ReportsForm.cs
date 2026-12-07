@@ -186,11 +186,13 @@ namespace InventoryManagementSystem.Forms
 
             dateFlow.Controls.Add(new Label { Text = "From:", UseMnemonic = false, Font = UITheme.FontRegular, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Margin = new Padding(0, 5, 6, 0), AutoSize = true });
             _dtpFrom = new DateTimePicker { Format = DateTimePickerFormat.Short, Font = UITheme.FontRegular, Value = DateTime.Now.AddDays(-30), Size = new Size(124, 27), Margin = new Padding(0, 1, 14, 0) };
+            UITheme.StyleDateTimePicker(_dtpFrom);
             _dtpFrom.ValueChanged += (s, e) => GenerateReport();
             dateFlow.Controls.Add(_dtpFrom);
 
             dateFlow.Controls.Add(new Label { Text = "To:", UseMnemonic = false, Font = UITheme.FontRegular, ForeColor = UITheme.TextSecondary, BackColor = Color.Transparent, Margin = new Padding(0, 5, 6, 0), AutoSize = true });
             _dtpTo = new DateTimePicker { Format = DateTimePickerFormat.Short, Font = UITheme.FontRegular, Value = DateTime.Now, Size = new Size(124, 27), Margin = new Padding(0, 1, 16, 0) };
+            UITheme.StyleDateTimePicker(_dtpTo);
             _dtpTo.ValueChanged += (s, e) => GenerateReport();
             dateFlow.Controls.Add(_dtpTo);
 

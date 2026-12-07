@@ -130,6 +130,7 @@ namespace InventoryManagementSystem.Forms
                 Margin = new Padding(0, 2, 12, 0),
                 Value = DateTime.Today.AddMonths(-1)
             };
+            UITheme.StyleDateTimePicker(_dtpFrom);
             _dtpFrom.ValueChanged += (s, e) => LoadHistory();
             filterRow.Controls.Add(_dtpFrom);
 
@@ -152,6 +153,7 @@ namespace InventoryManagementSystem.Forms
                 Margin = new Padding(0, 2, 12, 0),
                 Value = DateTime.Today
             };
+            UITheme.StyleDateTimePicker(_dtpTo);
             _dtpTo.ValueChanged += (s, e) => LoadHistory();
             filterRow.Controls.Add(_dtpTo);
 

@@ -1126,6 +1126,8 @@ namespace InventoryManagementSystem.Theme
         }
 
         private static readonly ConditionalWeakTable<ComboBox, ThemedComboBoxPainter> _comboPainters = new();
+        private static readonly ConditionalWeakTable<NumericUpDown, ThemedNumericUpDownPainter> _numericPainters = new();
+        private static readonly ConditionalWeakTable<DateTimePicker, ThemedDateTimePickerPainter> _datePickerPainters = new();
 
         public static void StyleComboBox(ComboBox cbo)
         {
@@ -1150,6 +1152,30 @@ namespace InventoryManagementSystem.Theme
             num.ForeColor = TextPrimary;
             num.BorderStyle = BorderStyle.FixedSingle;
             num.Font = FontRegular;
+
+            if (!_numericPainters.TryGetValue(num, out _))
+            {
+                _numericPainters.Add(num, new ThemedNumericUpDownPainter(num));
+            }
+
+            num.Invalidate(true);
+        }
+
+        public static void StyleDateTimePicker(DateTimePicker dtp)
+        {
+            dtp.Font = FontRegular;
+            dtp.CalendarMonthBackground = InputSurface;
+            dtp.CalendarForeColor = TextPrimary;
+            dtp.CalendarTitleBackColor = IsDarkMode ? Color.FromArgb(20, 29, 46) : PrimaryBlue;
+            dtp.CalendarTitleForeColor = Color.White;
+            dtp.CalendarTrailingForeColor = TextMuted;
+
+            if (!_datePickerPainters.TryGetValue(dtp, out _))
+            {
+                _datePickerPainters.Add(dtp, new ThemedDateTimePickerPainter(dtp));
+            }
+
+            dtp.Invalidate();
         }
 
         public static void StyleDataGridView(DataGridView dgv)
@@ -1278,6 +1304,10 @@ namespace InventoryManagementSystem.Theme
                 else if (c is NumericUpDown num)
                 {
                     StyleNumericUpDown(num);
+                }
+                else if (c is DateTimePicker dtp)
+                {
+                    StyleDateTimePicker(dtp);
                 }
                 else if (c is Button btn)
                 {
@@ -1629,15 +1659,19 @@ namespace InventoryManagementSystem.Theme
 
                 if (m.Msg == WM_PAINT && Handle != IntPtr.Zero && _cbo.Width > 4 && _cbo.Height > 4)
                 {
-                    PaintChrome();
+                    using Graphics g = Graphics.FromHwnd(Handle);
+                    PaintChrome(g);
+                }
+                else if (m.Msg == 0x0318 && m.WParam != IntPtr.Zero && _cbo.Width > 4 && _cbo.Height > 4)
+                {
+                    using Graphics g = Graphics.FromHdc(m.WParam);
+                    PaintChrome(g);
                 }
             }
 
-            private void PaintChrome()
+            private void PaintChrome(Graphics g)
             {
-                using (Graphics g = Graphics.FromHwnd(Handle))
-                {
-                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
 
                     int w = _cbo.Width;
                     int h = _cbo.Height;
@@ -1687,6 +1721,366 @@ namespace InventoryManagementSystem.Theme
                     {
                         g.DrawRectangle(borderPen, 0, 0, w - 1, h - 1);
                     }
+            }
+        }
+
+        /// <summary>
+        /// Custom-paints the native Win32 Up/Down spinner buttons and outer border of NumericUpDown
+        /// so they match both Dark Mode and Light Mode cleanly with zero white glare.
+        /// </summary>
+        private sealed class ThemedNumericUpDownPainter : NativeWindow
+        {
+            private const int WM_PAINT = 0x000F;
+            private const int WM_NCPAINT = 0x0085;
+            private const int WM_PRINTCLIENT = 0x0318;
+
+            private readonly NumericUpDown _num;
+            private readonly SpinnerChildPainter _spinnerPainter;
+
+            public ThemedNumericUpDownPainter(NumericUpDown num)
+            {
+                _num = num;
+                _spinnerPainter = new SpinnerChildPainter(num);
+
+                _num.HandleCreated += (s, e) => AttachHandles();
+                _num.HandleDestroyed += (s, e) => DetachHandles();
+                _num.GotFocus += (s, e) => _num.Invalidate(true);
+                _num.LostFocus += (s, e) => _num.Invalidate(true);
+                _num.Enter += (s, e) => _num.Invalidate(true);
+                _num.Leave += (s, e) => _num.Invalidate(true);
+
+                if (_num.IsHandleCreated)
+                {
+                    AttachHandles();
+                }
+            }
+
+            private void AttachHandles()
+            {
+                if (Handle == IntPtr.Zero && _num.IsHandleCreated)
+                {
+                    AssignHandle(_num.Handle);
+                }
+                _spinnerPainter.TryAttach();
+            }
+
+            private void DetachHandles()
+            {
+                _spinnerPainter.Detach();
+                if (Handle != IntPtr.Zero)
+                {
+                    ReleaseHandle();
+                }
+            }
+
+            protected override void WndProc(ref Message m)
+            {
+                base.WndProc(ref m);
+
+                if ((m.Msg == WM_PAINT || m.Msg == WM_NCPAINT) && Handle != IntPtr.Zero && _num.Width > 4 && _num.Height > 4)
+                {
+                    using Graphics g = Graphics.FromHwnd(Handle);
+                    PaintOuterBorder(g);
+                }
+                else if (m.Msg == WM_PRINTCLIENT && m.WParam != IntPtr.Zero && _num.Width > 4 && _num.Height > 4)
+                {
+                    using Graphics g = Graphics.FromHdc(m.WParam);
+                    PaintOuterBorder(g);
+                }
+            }
+
+            private void PaintOuterBorder(Graphics g)
+            {
+                int w = _num.Width;
+                int h = _num.Height;
+                bool active = _num.ContainsFocus;
+
+                Color bg = InputSurface;
+                Color border = active
+                    ? ElectricBlue
+                    : (IsDarkMode ? Color.FromArgb(45, 58, 82) : Color.FromArgb(203, 213, 225));
+
+                using (Pen innerMask = new Pen(bg, 2f))
+                {
+                    g.DrawRectangle(innerMask, 1, 1, w - 3, h - 3);
+                }
+                using (Pen borderPen = new Pen(border, 1f))
+                {
+                    g.DrawRectangle(borderPen, 0, 0, w - 1, h - 1);
+                }
+            }
+
+            private sealed class SpinnerChildPainter : NativeWindow
+            {
+                private readonly NumericUpDown _owner;
+                private Control? _spinner;
+                private bool _hovered;
+
+                public SpinnerChildPainter(NumericUpDown owner)
+                {
+                    _owner = owner;
+                }
+
+                public void TryAttach()
+                {
+                    if (_owner.Controls.Count == 0) return;
+                    Control upDown = _owner.Controls[0];
+                    if (_spinner != upDown)
+                    {
+                        Detach();
+                        _spinner = upDown;
+                        _spinner.HandleCreated += (s, e) => AssignIfReady();
+                        _spinner.HandleDestroyed += (s, e) => { if (Handle != IntPtr.Zero) ReleaseHandle(); };
+                        _spinner.MouseEnter += (s, e) => { _hovered = true; _spinner.Invalidate(); };
+                        _spinner.MouseLeave += (s, e) => { _hovered = false; _spinner.Invalidate(); };
+                    }
+                    AssignIfReady();
+                }
+
+                private void AssignIfReady()
+                {
+                    if (_spinner != null && _spinner.IsHandleCreated && Handle == IntPtr.Zero)
+                    {
+                        AssignHandle(_spinner.Handle);
+                    }
+                }
+
+                public void Detach()
+                {
+                    if (Handle != IntPtr.Zero)
+                    {
+                        ReleaseHandle();
+                    }
+                }
+
+                protected override void WndProc(ref Message m)
+                {
+                    base.WndProc(ref m);
+
+                    if (_spinner == null || _spinner.Width < 6 || _spinner.Height < 8) return;
+
+                    if (m.Msg == WM_PAINT && Handle != IntPtr.Zero)
+                    {
+                        using Graphics g = Graphics.FromHwnd(Handle);
+                        PaintSpinner(g, _spinner.Width, _spinner.Height);
+                    }
+                    else if (m.Msg == WM_PRINTCLIENT && m.WParam != IntPtr.Zero)
+                    {
+                        using Graphics g = Graphics.FromHdc(m.WParam);
+                        PaintSpinner(g, _spinner.Width, _spinner.Height);
+                    }
+                }
+
+                private void PaintSpinner(Graphics g, int w, int h)
+                {
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+
+                    Color baseBg = IsDarkMode ? Color.FromArgb(26, 36, 56) : Color.FromArgb(241, 245, 249);
+                    Color fillBg = _hovered
+                        ? BlendColor(baseBg, ElectricBlue, IsDarkMode ? 0.16f : 0.10f)
+                        : baseBg;
+                    Color divider = IsDarkMode ? Color.FromArgb(45, 58, 82) : Color.FromArgb(203, 213, 225);
+                    Color arrowCol = _hovered ? ElectricBlue : TextSecondary;
+
+                    using (SolidBrush bg = new SolidBrush(fillBg))
+                    {
+                        g.FillRectangle(bg, 0, 0, w, h);
+                    }
+
+                    int midY = h / 2;
+                    using (Pen divPen = new Pen(divider, 1f))
+                    {
+                        g.DrawLine(divPen, 0, 0, 0, h);
+                        g.DrawLine(divPen, 1, midY, w - 1, midY);
+                    }
+
+                    float cx = w / 2f;
+                    float upCy = midY / 2f;
+                    float dnCy = midY + (h - midY) / 2f;
+
+                    using (Pen arrowPen = new Pen(arrowCol, 1.5f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                    {
+                        // Up chevron
+                        g.DrawLines(arrowPen, new[]
+                        {
+                            new PointF(cx - 3.0f, upCy + 1.4f),
+                            new PointF(cx, upCy - 1.6f),
+                            new PointF(cx + 3.0f, upCy + 1.4f)
+                        });
+
+                        // Down chevron
+                        g.DrawLines(arrowPen, new[]
+                        {
+                            new PointF(cx - 3.0f, dnCy - 1.4f),
+                            new PointF(cx, dnCy + 1.6f),
+                            new PointF(cx + 3.0f, dnCy - 1.4f)
+                        });
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Custom-paints the native Win32 DateTimePicker surface, checkbox, text, border, and calendar dropdown button
+        /// so it integrates seamlessly with both Dark Mode and Light Mode.
+        /// </summary>
+        private sealed class ThemedDateTimePickerPainter : NativeWindow
+        {
+            private const int WM_PAINT = 0x000F;
+            private const int WM_PRINTCLIENT = 0x0318;
+
+            private readonly DateTimePicker _dtp;
+            private bool _isHovered;
+
+            public ThemedDateTimePickerPainter(DateTimePicker dtp)
+            {
+                _dtp = dtp;
+
+                _dtp.HandleCreated += (s, e) => Attach();
+                _dtp.HandleDestroyed += (s, e) => Detach();
+                _dtp.MouseEnter += (s, e) => { _isHovered = true; _dtp.Invalidate(); };
+                _dtp.MouseLeave += (s, e) => { _isHovered = false; _dtp.Invalidate(); };
+                _dtp.GotFocus += (s, e) => _dtp.Invalidate();
+                _dtp.LostFocus += (s, e) => _dtp.Invalidate();
+                _dtp.ValueChanged += (s, e) => _dtp.Invalidate();
+                _dtp.CloseUp += (s, e) => _dtp.Invalidate();
+
+                if (_dtp.IsHandleCreated)
+                {
+                    Attach();
+                }
+            }
+
+            private void Attach()
+            {
+                if (Handle == IntPtr.Zero && _dtp.IsHandleCreated)
+                {
+                    AssignHandle(_dtp.Handle);
+                }
+            }
+
+            private void Detach()
+            {
+                if (Handle != IntPtr.Zero)
+                {
+                    ReleaseHandle();
+                }
+            }
+
+            protected override void WndProc(ref Message m)
+            {
+                base.WndProc(ref m);
+
+                if (_dtp.Width <= 4 || _dtp.Height <= 4) return;
+
+                if (m.Msg == WM_PAINT && Handle != IntPtr.Zero)
+                {
+                    using Graphics g = Graphics.FromHwnd(Handle);
+                    PaintDatePicker(g);
+                }
+                else if (m.Msg == WM_PRINTCLIENT && m.WParam != IntPtr.Zero)
+                {
+                    using Graphics g = Graphics.FromHdc(m.WParam);
+                    PaintDatePicker(g);
+                }
+            }
+
+            private void PaintDatePicker(Graphics g)
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+                int w = _dtp.Width;
+                int h = _dtp.Height;
+                bool active = _dtp.Focused;
+
+                Color bg = InputSurface;
+                Color btnBase = IsDarkMode ? Color.FromArgb(26, 36, 56) : Color.FromArgb(241, 245, 249);
+                Color btnBg = active || _isHovered
+                    ? BlendColor(btnBase, ElectricBlue, IsDarkMode ? 0.16f : 0.10f)
+                    : btnBase;
+                Color border = active
+                    ? ElectricBlue
+                    : (_isHovered
+                        ? (IsDarkMode ? Color.FromArgb(68, 92, 130) : Color.FromArgb(148, 163, 184))
+                        : (IsDarkMode ? Color.FromArgb(45, 58, 82) : Color.FromArgb(203, 213, 225)));
+                Color iconCol = active || _isHovered ? ElectricBlue : TextSecondary;
+
+                using (SolidBrush fill = new SolidBrush(bg))
+                {
+                    g.FillRectangle(fill, 0, 0, w, h);
+                }
+
+                int textLeft = 7;
+                if (_dtp.ShowCheckBox)
+                {
+                    int boxSize = 13;
+                    int boxY = (h - boxSize) / 2;
+                    Rectangle boxRect = new Rectangle(6, boxY, boxSize, boxSize);
+                    if (_dtp.Checked)
+                    {
+                        using (GraphicsPath bp = CreateRoundedPath(boxRect, 3))
+                        using (SolidBrush cbFill = new SolidBrush(ElectricBlue))
+                        {
+                            g.FillPath(cbFill, bp);
+                        }
+                        using (Pen ckPen = new Pen(Color.White, 1.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                        {
+                            g.DrawLines(ckPen, new[]
+                            {
+                                new PointF(boxRect.X + 3f, boxRect.Y + 6.8f),
+                                new PointF(boxRect.X + 5.6f, boxRect.Y + 9.4f),
+                                new PointF(boxRect.X + 10.2f, boxRect.Y + 3.8f)
+                            });
+                        }
+                    }
+                    else
+                    {
+                        using (GraphicsPath bp = CreateRoundedPath(boxRect, 3))
+                        using (Pen cbPen = new Pen(border, 1.2f))
+                        {
+                            g.DrawPath(cbPen, bp);
+                        }
+                    }
+                    textLeft = 24;
+                }
+
+                int buttonW = 24;
+                Rectangle btnRect = new Rectangle(w - buttonW - 1, 1, buttonW, h - 2);
+                using (SolidBrush bBrush = new SolidBrush(btnBg))
+                {
+                    g.FillRectangle(bBrush, btnRect);
+                }
+                using (Pen divPen = new Pen(IsDarkMode ? Color.FromArgb(45, 58, 82) : Color.FromArgb(203, 213, 225), 1f))
+                {
+                    g.DrawLine(divPen, btnRect.X, 1, btnRect.X, h - 2);
+                }
+
+                // Draw crisp calendar glyph + subtle chevron inside the button
+                float cx = btnRect.X + btnRect.Width / 2f;
+                float cy = btnRect.Y + btnRect.Height / 2f;
+                using (Pen calPen = new Pen(iconCol, 1.35f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                {
+                    g.DrawRectangle(calPen, cx - 5.5f, cy - 4.2f, 11f, 9.2f);
+                    g.DrawLine(calPen, cx - 5.5f, cy - 1.2f, cx + 5.5f, cy - 1.2f);
+                    g.DrawLine(calPen, cx - 2.8f, cy - 6.0f, cx - 2.8f, cy - 3.6f);
+                    g.DrawLine(calPen, cx + 2.8f, cy - 6.0f, cx + 2.8f, cy - 3.6f);
+                }
+
+                bool muted = !_dtp.Enabled || (_dtp.ShowCheckBox && !_dtp.Checked);
+                Color fg = muted ? TextMuted : TextPrimary;
+                Rectangle textRect = new Rectangle(textLeft, 0, Math.Max(10, btnRect.X - textLeft - 4), h);
+                TextRenderer.DrawText(
+                    g,
+                    _dtp.Text,
+                    _dtp.Font,
+                    textRect,
+                    fg,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+
+                using (Pen borderPen = new Pen(border, 1f))
+                {
+                    g.DrawRectangle(borderPen, 0, 0, w - 1, h - 1);
                 }
             }
         }
