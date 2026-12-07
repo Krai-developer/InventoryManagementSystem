@@ -33,6 +33,7 @@ namespace InventoryManagementSystem.Forms
         public event Action? NavigateToActivityRequested;
         public event Action? NavigateToStockInRequested;
         public event Action? NavigateToStockOutRequested;
+        public event Action<int>? NavigateToRestockProductRequested;
 
         // Header Controls
         private Label _lblWelcome = null!;
@@ -71,11 +72,13 @@ namespace InventoryManagementSystem.Forms
         private const int PageSize = 5;
         private bool _suppressFilters = false;
 
-        // Right Stock Overview Donut Chart
+        // Right Stock Overview Donut Chart + Actionable Watchlist + Empty State
         private DonutChartControl _donutChart = null!;
         private Label _lblLegendInStock = null!;
         private Label _lblLegendLowStock = null!;
         private Label _lblLegendOutStock = null!;
+        private Panel _pnlWatchlist = null!;
+        private Panel _pnlEmptyState = null!;
 
         // Bottom Recent Activity + Info Panel
         private Panel _pnlActivityList = null!;
@@ -194,8 +197,8 @@ namespace InventoryManagementSystem.Forms
                 BackColor = Color.Transparent,
                 TextAlign = ContentAlignment.MiddleRight,
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                Location = new Point(headerPanel.Width - 318, 6),
-                Size = new Size(262, 24),
+                Location = new Point(headerPanel.Width - 268, 6),
+                Size = new Size(212, 24),
                 AutoEllipsis = true
             };
 
@@ -208,11 +211,85 @@ namespace InventoryManagementSystem.Forms
                 BackColor = Color.Transparent,
                 TextAlign = ContentAlignment.MiddleRight,
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                Location = new Point(headerPanel.Width - 318, 32),
-                Size = new Size(262, 22)
+                Location = new Point(headerPanel.Width - 268, 32),
+                Size = new Size(212, 22)
+            };
+
+            // Clean Header Action Bar (replaces redundant rainbow Quick Actions)
+            var headerActions = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.RightToLeft,
+                WrapContents = false,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                BackColor = Color.Transparent,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                Location = new Point(headerPanel.Width - 540, 12),
+                Margin = new Padding(0)
+            };
+
+            if (SessionManager.CanManageProducts)
+            {
+                var btnPrimaryAdd = new GradientButton
+                {
+                    Text = "+ Add Product",
+                    Size = new Size(126, 34),
+                    CornerRadius = 8,
+                    GradientStart = UITheme.ElectricBlue,
+                    GradientEnd = UITheme.PrimaryBlue,
+                    Font = UITheme.FontBold,
+                    Margin = new Padding(8, 0, 0, 0)
+                };
+                btnPrimaryAdd.Click += (s, e) => NavigateToProductsRequested?.Invoke();
+
+                var btnHeaderStockIn = new Button
+                {
+                    Text = "Stock In",
+                    Size = new Size(92, 34),
+                    Margin = new Padding(0)
+                };
+                UITheme.StyleSecondaryButton(btnHeaderStockIn);
+                btnHeaderStockIn.Click += (s, e) => NavigateToStockInRequested?.Invoke();
+
+                headerActions.Controls.Add(btnPrimaryAdd);
+                headerActions.Controls.Add(btnHeaderStockIn);
+            }
+            else
+            {
+                var btnPrimaryIn = new GradientButton
+                {
+                    Text = "+ Stock In",
+                    Size = new Size(106, 34),
+                    CornerRadius = 8,
+                    GradientStart = UITheme.ElectricBlue,
+                    GradientEnd = UITheme.PrimaryBlue,
+                    Font = UITheme.FontBold,
+                    Margin = new Padding(8, 0, 0, 0)
+                };
+                btnPrimaryIn.Click += (s, e) => NavigateToStockInRequested?.Invoke();
+
+                var btnHeaderOut = new Button
+                {
+                    Text = "Stock Out",
+                    Size = new Size(96, 34),
+                    Margin = new Padding(0)
+                };
+                UITheme.StyleSecondaryButton(btnHeaderOut);
+                btnHeaderOut.Click += (s, e) => NavigateToStockOutRequested?.Invoke();
+
+                headerActions.Controls.Add(btnPrimaryIn);
+                headerActions.Controls.Add(btnHeaderOut);
+            }
+
+            headerPanel.Resize += (s, e) =>
+            {
+                _lblAdminName.Left = headerPanel.Width - _lblAdminName.Width - 56;
+                _lblDateTime.Left = headerPanel.Width - _lblDateTime.Width - 56;
+                headerActions.Left = Math.Max(340, _lblAdminName.Left - headerActions.Width - 18);
             };
 
             headerPanel.Controls.Add(welcomeStack);
+            headerPanel.Controls.Add(headerActions);
             headerPanel.Controls.Add(_lblAdminName);
             headerPanel.Controls.Add(_lblDateTime);
             root.Controls.Add(headerPanel, 0, 0);
@@ -365,6 +442,11 @@ namespace InventoryManagementSystem.Forms
                 }
             };
 
+            // Purpose-built centered Empty State (replaces blank black grid when inventory has 0 products)
+            _pnlEmptyState = CreateInventoryEmptyState();
+            _pnlEmptyState.Visible = false;
+
+            invCard.Controls.Add(_pnlEmptyState);
             invCard.Controls.Add(_dgvInventory);
             invCard.Controls.Add(invFooter);
             invCard.Controls.Add(invTopBar);
@@ -411,84 +493,50 @@ namespace InventoryManagementSystem.Forms
             overviewCard.Controls.Add(lblOverviewTitle);
             overviewCard.Controls.Add(_donutChart);
 
-            // Right Bottom: Quick Actions 2x2 Grid Card
-            var quickCard = UITheme.CreateCardPanel();
-            quickCard.Dock = DockStyle.Fill;
-            quickCard.Padding = new Padding(14, 10, 14, 12);
+            // Right Bottom: Actionable "Needs Attention" Low Stock Watchlist (replaces rainbow Quick Actions)
+            var watchCard = UITheme.CreateCardPanel();
+            watchCard.Dock = DockStyle.Fill;
+            watchCard.Padding = new Padding(14, 10, 14, 10);
 
-            var lblQuickTitle = new Label
+            var watchTop = new Panel { Dock = DockStyle.Top, Height = 28, BackColor = Color.Transparent };
+            var lblWatchTitle = new Label
             {
-                Text = "Quick Actions",
+                Text = "Needs Attention",
+                UseMnemonic = false,
                 Font = UITheme.FontSectionHeader,
                 ForeColor = UITheme.TextPrimary,
                 BackColor = Color.Transparent,
-                Dock = DockStyle.Top,
-                Height = 28
+                Location = new Point(0, 2),
+                AutoSize = true
             };
+            var lnkWatchAll = new LinkLabel
+            {
+                Text = "View All ›",
+                UseMnemonic = false,
+                Font = UITheme.FontSmall,
+                LinkColor = UITheme.ElectricBlue,
+                ActiveLinkColor = Color.White,
+                BackColor = Color.Transparent,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                Location = new Point(watchTop.Width - 68, 4),
+                AutoSize = true
+            };
+            lnkWatchAll.LinkClicked += (s, e) => NavigateToLowStockRequested?.Invoke();
+            watchTop.Controls.Add(lblWatchTitle);
+            watchTop.Controls.Add(lnkWatchAll);
 
-            var qaGrid = new TableLayoutPanel
+            _pnlWatchlist = new Panel
             {
                 Dock = DockStyle.Fill,
-                ColumnCount = 2,
-                RowCount = 2,
                 BackColor = Color.Transparent,
                 Padding = new Padding(0, 4, 0, 0)
             };
-            qaGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-            qaGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-            qaGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
-            qaGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
 
-            if (SessionManager.CanManageProducts)
-            {
-                var btnAdd = CreateQuickActionTile("Add Product", Color.FromArgb(37, 99, 235), Color.FromArgb(29, 78, 216));
-                btnAdd.Click += (s, e) => NavigateToProductsRequested?.Invoke();
-
-                var btnSearch = CreateQuickActionTile("Search Product", Color.FromArgb(16, 185, 129), Color.FromArgb(5, 150, 105));
-                btnSearch.Click += (s, e) => { _txtSearch.Focus(); _txtSearch.SelectAll(); };
-
-                var btnUpdate = CreateQuickActionTile("Update Product", Color.FromArgb(124, 58, 237), Color.FromArgb(91, 33, 182));
-                btnUpdate.Click += (s, e) =>
-                {
-                    if (_dgvInventory.CurrentRow?.Tag is Product p)
-                        NavigateToProductEditRequested?.Invoke(p.ProductID);
-                    else
-                        NavigateToProductsRequested?.Invoke();
-                };
-
-                var btnDelete = CreateQuickActionTile("Delete Product", Color.FromArgb(239, 68, 68), Color.FromArgb(185, 28, 28));
-                btnDelete.Click += (s, e) => DeleteSelectedFromDashboard();
-
-                qaGrid.Controls.Add(btnAdd, 0, 0);
-                qaGrid.Controls.Add(btnSearch, 1, 0);
-                qaGrid.Controls.Add(btnUpdate, 0, 1);
-                qaGrid.Controls.Add(btnDelete, 1, 1);
-            }
-            else
-            {
-                var btnStockIn = CreateQuickActionTile("Stock In", Color.FromArgb(16, 185, 129), Color.FromArgb(5, 150, 105));
-                btnStockIn.Click += (s, e) => NavigateToStockInRequested?.Invoke();
-
-                var btnStockOut = CreateQuickActionTile("Stock Out", Color.FromArgb(245, 158, 11), Color.FromArgb(180, 83, 9));
-                btnStockOut.Click += (s, e) => NavigateToStockOutRequested?.Invoke();
-
-                var btnSearch = CreateQuickActionTile("Search Product", Color.FromArgb(37, 99, 235), Color.FromArgb(29, 78, 216));
-                btnSearch.Click += (s, e) => { _txtSearch.Focus(); _txtSearch.SelectAll(); };
-
-                var btnView = CreateQuickActionTile("View Products", Color.FromArgb(124, 58, 237), Color.FromArgb(91, 33, 182));
-                btnView.Click += (s, e) => NavigateToProductsRequested?.Invoke();
-
-                qaGrid.Controls.Add(btnStockIn, 0, 0);
-                qaGrid.Controls.Add(btnStockOut, 1, 0);
-                qaGrid.Controls.Add(btnSearch, 0, 1);
-                qaGrid.Controls.Add(btnView, 1, 1);
-            }
-
-            quickCard.Controls.Add(qaGrid);
-            quickCard.Controls.Add(lblQuickTitle);
+            watchCard.Controls.Add(_pnlWatchlist);
+            watchCard.Controls.Add(watchTop);
 
             rightStack.Controls.Add(overviewCard, 0, 0);
-            rightStack.Controls.Add(quickCard, 0, 1);
+            rightStack.Controls.Add(watchCard, 0, 1);
 
             middleSplit.Controls.Add(invCard, 0, 0);
             middleSplit.Controls.Add(rightStack, 1, 0);
@@ -621,27 +669,29 @@ namespace InventoryManagementSystem.Forms
             out Label metaLabel,
             Padding margin)
         {
+            _ = iconKind;
             var card = UITheme.CreateCardPanel(glowColor, topTint: true);
             card.Dock = DockStyle.Fill;
             card.Margin = margin;
-
-            var iconBox = new Panel
+            card.Paint += (s, e) =>
             {
-                Location = new Point(16, 22),
-                Size = new Size(52, 52),
-                BackColor = Color.Transparent
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                int dotX = card.ClientSize.Width - 26;
+                using SolidBrush halo = new SolidBrush(Color.FromArgb(42, glowColor));
+                using SolidBrush dot = new SolidBrush(glowColor);
+                e.Graphics.FillEllipse(halo, dotX - 4, 12, 16, 16);
+                e.Graphics.FillEllipse(dot, dotX, 16, 8, 8);
             };
-            iconBox.Paint += (s, e) => PaintKpiIcon(e.Graphics, iconKind, glowColor);
 
-            var textStack = new FlowLayoutPanel
+            var lblCaption = new Label
             {
-                FlowDirection = FlowDirection.TopDown,
-                WrapContents = false,
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Text = labelText.ToUpperInvariant(),
+                UseMnemonic = false,
+                Font = new Font("Segoe UI Semibold", 8F, FontStyle.Bold),
+                ForeColor = UITheme.TextMuted,
                 BackColor = Color.Transparent,
-                Location = new Point(78, 12),
-                Margin = new Padding(0)
+                Location = new Point(18, 13),
+                AutoSize = true
             };
 
             valueLabel = new Label
@@ -651,47 +701,24 @@ namespace InventoryManagementSystem.Forms
                 Font = UITheme.FontCardValue,
                 ForeColor = UITheme.TextPrimary,
                 BackColor = Color.Transparent,
-                Margin = new Padding(0),
+                Location = new Point(16, 35),
                 AutoSize = true
             };
 
-            var lblCaption = new Label
-            {
-                Text = labelText,
-                UseMnemonic = false,
-                Font = UITheme.FontCardLabel,
-                ForeColor = UITheme.TextSecondary,
-                BackColor = Color.Transparent,
-                Margin = new Padding(2, 0, 0, 0),
-                AutoSize = true
-            };
-
-            textStack.Controls.Add(valueLabel);
-            textStack.Controls.Add(lblCaption);
-
-            var metaLbl = new Label
+            metaLabel = new Label
             {
                 Text = metaText,
                 UseMnemonic = false,
-                Font = new Font("Segoe UI", 8F, FontStyle.Regular),
+                Font = new Font("Segoe UI Semibold", 8.25F, FontStyle.Regular),
                 ForeColor = glowColor,
                 BackColor = Color.Transparent,
-                TextAlign = ContentAlignment.MiddleRight,
-                Size = new Size(146, 20),
-                Location = new Point(Math.Max(80, card.ClientSize.Width - 160), Math.Max(60, card.ClientSize.Height - 28)),
-                Anchor = AnchorStyles.Bottom | AnchorStyles.Right
+                Location = new Point(18, 76),
+                AutoSize = true
             };
-            card.Resize += (s, e) =>
-            {
-                metaLbl.Location = new Point(
-                    Math.Max(80, card.ClientSize.Width - metaLbl.Width - 14),
-                    Math.Max(60, card.ClientSize.Height - metaLbl.Height - 8));
-            };
-            metaLabel = metaLbl;
 
-            card.Controls.Add(iconBox);
-            card.Controls.Add(textStack);
-            card.Controls.Add(metaLbl);
+            card.Controls.Add(lblCaption);
+            card.Controls.Add(valueLabel);
+            card.Controls.Add(metaLabel);
             return card;
         }
 
@@ -700,24 +727,25 @@ namespace InventoryManagementSystem.Forms
             var card = UITheme.CreateCardPanel(UITheme.WarningAmber, topTint: true);
             card.Dock = DockStyle.Fill;
             card.Margin = margin;
-
-            var iconBox = new Panel
+            card.Paint += (s, e) =>
             {
-                Location = new Point(16, 22),
-                Size = new Size(52, 52),
-                BackColor = Color.Transparent
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                int dotX = card.ClientSize.Width - 26;
+                using SolidBrush halo = new SolidBrush(Color.FromArgb(42, UITheme.WarningAmber));
+                using SolidBrush dot = new SolidBrush(UITheme.WarningAmber);
+                e.Graphics.FillEllipse(halo, dotX - 4, 12, 16, 16);
+                e.Graphics.FillEllipse(dot, dotX, 16, 8, 8);
             };
-            iconBox.Paint += (s, e) => PaintKpiIcon(e.Graphics, "WARNING", UITheme.WarningAmber);
 
-            var textStack = new FlowLayoutPanel
+            var lblCaption = new Label
             {
-                FlowDirection = FlowDirection.TopDown,
-                WrapContents = false,
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Text = "LOW STOCK ALERTS",
+                UseMnemonic = false,
+                Font = new Font("Segoe UI Semibold", 8F, FontStyle.Bold),
+                ForeColor = UITheme.TextMuted,
                 BackColor = Color.Transparent,
-                Location = new Point(78, 12),
-                Margin = new Padding(0)
+                Location = new Point(18, 13),
+                AutoSize = true
             };
 
             _lblLowStockValue = new Label
@@ -727,23 +755,9 @@ namespace InventoryManagementSystem.Forms
                 Font = UITheme.FontCardValue,
                 ForeColor = UITheme.TextPrimary,
                 BackColor = Color.Transparent,
-                Margin = new Padding(0),
+                Location = new Point(16, 35),
                 AutoSize = true
             };
-
-            var lblCaption = new Label
-            {
-                Text = "Low Stock Items",
-                UseMnemonic = false,
-                Font = UITheme.FontCardLabel,
-                ForeColor = UITheme.TextSecondary,
-                BackColor = Color.Transparent,
-                Margin = new Padding(2, 0, 0, 0),
-                AutoSize = true
-            };
-
-            textStack.Controls.Add(_lblLowStockValue);
-            textStack.Controls.Add(lblCaption);
 
             var lnkDetails = new LinkLabel
             {
@@ -753,24 +767,111 @@ namespace InventoryManagementSystem.Forms
                 LinkColor = Color.FromArgb(251, 191, 36),
                 ActiveLinkColor = Color.White,
                 BackColor = Color.Transparent,
-                TextAlign = ContentAlignment.MiddleRight,
-                Size = new Size(132, 20),
-                Location = new Point(Math.Max(80, card.ClientSize.Width - 146), Math.Max(60, card.ClientSize.Height - 28)),
-                Anchor = AnchorStyles.Bottom | AnchorStyles.Right,
+                Location = new Point(18, 76),
+                AutoSize = true,
                 Cursor = Cursors.Hand
-            };
-            card.Resize += (s, e) =>
-            {
-                lnkDetails.Location = new Point(
-                    Math.Max(80, card.ClientSize.Width - lnkDetails.Width - 14),
-                    Math.Max(60, card.ClientSize.Height - lnkDetails.Height - 8));
             };
             lnkDetails.LinkClicked += (s, e) => NavigateToLowStockRequested?.Invoke();
 
-            card.Controls.Add(iconBox);
-            card.Controls.Add(textStack);
+            card.Controls.Add(lblCaption);
+            card.Controls.Add(_lblLowStockValue);
             card.Controls.Add(lnkDetails);
             return card;
+        }
+
+        private Panel CreateInventoryEmptyState()
+        {
+            var host = new Panel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = Color.Transparent
+            };
+
+            var content = new Panel
+            {
+                Size = new Size(360, 178),
+                BackColor = Color.Transparent
+            };
+            content.Paint += (s, e) =>
+            {
+                UITheme.DrawIsometricCube(e.Graphics, new RectangleF(154, 4, 52, 52), glowing: false);
+            };
+
+            var lblTitle = new Label
+            {
+                Text = "Your inventory is empty",
+                UseMnemonic = false,
+                Font = new Font("Segoe UI Semibold", 12F, FontStyle.Bold),
+                ForeColor = UITheme.TextPrimary,
+                BackColor = Color.Transparent,
+                TextAlign = ContentAlignment.MiddleCenter,
+                Location = new Point(10, 64),
+                Size = new Size(340, 26)
+            };
+
+            var lblSub = new Label
+            {
+                Text = SessionManager.CanManageProducts
+                    ? "Add your first product or load sample data to explore live analytics."
+                    : "No products have been added to the catalog yet.",
+                UseMnemonic = false,
+                Font = UITheme.FontSmall,
+                ForeColor = UITheme.TextMuted,
+                BackColor = Color.Transparent,
+                TextAlign = ContentAlignment.MiddleCenter,
+                Location = new Point(10, 92),
+                Size = new Size(340, 34)
+            };
+
+            content.Controls.Add(lblTitle);
+            content.Controls.Add(lblSub);
+
+            if (SessionManager.CanManageProducts)
+            {
+                var btnAddFirst = new GradientButton
+                {
+                    Text = "+ Add First Product",
+                    Location = new Point(22, 134),
+                    Size = new Size(154, 34),
+                    CornerRadius = 8,
+                    GradientStart = UITheme.ElectricBlue,
+                    GradientEnd = UITheme.PrimaryBlue,
+                    Font = UITheme.FontBold
+                };
+                btnAddFirst.Click += (s, e) => NavigateToProductsRequested?.Invoke();
+
+                var btnLoadDemo = new Button
+                {
+                    Text = "Load Sample Data",
+                    Location = new Point(186, 134),
+                    Size = new Size(152, 34)
+                };
+                UITheme.StyleSecondaryButton(btnLoadDemo);
+                btnLoadDemo.Click += (s, e) =>
+                {
+                    if (new SampleDataService().LoadSampleData(out string msg))
+                    {
+                        RefreshDashboard();
+                        UITheme.ShowToast(this, msg);
+                    }
+                    else
+                    {
+                        MessageBox.Show(msg, "Sample Data Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
+                };
+
+                content.Controls.Add(btnAddFirst);
+                content.Controls.Add(btnLoadDemo);
+            }
+
+            host.Controls.Add(content);
+            host.Resize += (s, e) =>
+            {
+                content.Location = new Point(
+                    Math.Max(0, (host.Width - content.Width) / 2),
+                    Math.Max(0, (host.Height - content.Height) / 2));
+            };
+            return host;
         }
 
         private void PaintKpiIcon(Graphics g, string kind, Color accent)
@@ -944,6 +1045,7 @@ namespace InventoryManagementSystem.Forms
                 _suppressFilters = false;
 
                 ApplyInventoryFilter();
+                LoadLowStockWatchlist();
                 LoadRecentActivity();
             }
             catch (Exception ex)
@@ -982,20 +1084,27 @@ namespace InventoryManagementSystem.Forms
         private void RenderInventoryPage()
         {
             int total = _filteredProducts.Count;
+            bool isTrulyEmpty = total == 0
+                && string.IsNullOrWhiteSpace(_txtSearch.Text)
+                && ((_cboCategory.SelectedItem as Category)?.CategoryID ?? 0) == 0;
+            _pnlEmptyState.Visible = isTrulyEmpty;
+            _dgvInventory.Visible = !isTrulyEmpty;
+            if (isTrulyEmpty) _pnlEmptyState.BringToFront();
+
             int totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)PageSize));
             var pageItems = _filteredProducts.Skip((_currentPage - 1) * PageSize).Take(PageSize).ToList();
 
             _dgvInventory.Rows.Clear();
             _dgvInventory.Columns.Clear();
 
-            _dgvInventory.Columns.Add(new DataGridViewTextBoxColumn { Name = "SKU", HeaderText = "ID", FillWeight = 14 });
-            _dgvInventory.Columns.Add(new DataGridViewTextBoxColumn { Name = "ProductName", HeaderText = "Product Name", FillWeight = 26 });
-            _dgvInventory.Columns.Add(new DataGridViewTextBoxColumn { Name = "Category", HeaderText = "Category", FillWeight = 18 });
+            _dgvInventory.Columns.Add(new DataGridViewTextBoxColumn { Name = "SKU", HeaderText = "SKU", FillWeight = 14 });
+            _dgvInventory.Columns.Add(new DataGridViewTextBoxColumn { Name = "ProductName", HeaderText = "Product Name", FillWeight = 28 });
+            _dgvInventory.Columns.Add(new DataGridViewTextBoxColumn { Name = "Category", HeaderText = "Category", FillWeight = 16 });
             _dgvInventory.Columns.Add(new DataGridViewTextBoxColumn
             {
                 Name = "Quantity",
-                HeaderText = "Quantity",
-                FillWeight = 11,
+                HeaderText = "Qty",
+                FillWeight = 8,
                 DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleCenter, Font = UITheme.FontBold }
             });
             _dgvInventory.Columns.Add(new DataGridViewTextBoxColumn
@@ -1005,12 +1114,12 @@ namespace InventoryManagementSystem.Forms
                 FillWeight = 14,
                 DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleRight }
             });
-            _dgvInventory.Columns.Add(new DataGridViewTextBoxColumn { Name = "Status", HeaderText = "Status", FillWeight = 16 });
+            _dgvInventory.Columns.Add(new DataGridViewTextBoxColumn { Name = "Status", HeaderText = "Status", FillWeight = 17 });
             _dgvInventory.Columns.Add(new DataGridViewTextBoxColumn
             {
                 Name = "Actions",
                 HeaderText = "Actions",
-                FillWeight = 14,
+                FillWeight = 13,
                 DefaultCellStyle = new DataGridViewCellStyle { Alignment = DataGridViewContentAlignment.MiddleCenter, ForeColor = UITheme.ElectricBlue, Font = UITheme.FontSmall }
             });
 
@@ -1023,7 +1132,7 @@ namespace InventoryManagementSystem.Forms
                     p.QuantityInStock,
                     p.UnitPrice.ToString("N2"),
                     p.StockStatus,
-                    SessionManager.CanManageProducts ? "Edit  |  Del" : "View");
+                    SessionManager.CanManageProducts ? "Edit | Del" : "View");
                 _dgvInventory.Rows[idx].Tag = p;
             }
 
@@ -1119,6 +1228,107 @@ namespace InventoryManagementSystem.Forms
                     MessageBox.Show($"Error deleting product:\n{ex.Message}", "Error",
                         MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
+            }
+        }
+
+        private void LoadLowStockWatchlist()
+        {
+            _pnlWatchlist.Controls.Clear();
+            var lowItems = _productRepo.GetLowStockProducts().Take(2).ToList();
+
+            if (lowItems.Count == 0)
+            {
+                var lblOk = new Label
+                {
+                    Text = "All stock levels are healthy ✓",
+                    UseMnemonic = false,
+                    Font = UITheme.FontBold,
+                    ForeColor = UITheme.TealGlow,
+                    BackColor = Color.Transparent,
+                    Location = new Point(2, 18),
+                    AutoSize = true
+                };
+                var lblHint = new Label
+                {
+                    Text = "Items at or below reorder level appear here for 1-click restock.",
+                    UseMnemonic = false,
+                    Font = UITheme.FontSmall,
+                    ForeColor = UITheme.TextMuted,
+                    BackColor = Color.Transparent,
+                    Location = new Point(2, 42),
+                    MaximumSize = new Size(Math.Max(220, _pnlWatchlist.Width - 12), 0),
+                    AutoSize = true
+                };
+                _pnlWatchlist.Controls.Add(lblOk);
+                _pnlWatchlist.Controls.Add(lblHint);
+                return;
+            }
+
+            int y = 2;
+            foreach (var item in lowItems)
+            {
+                int productId = item.ProductID;
+                bool isOut = item.QuantityInStock == 0;
+                Color badgeCol = isOut ? UITheme.DangerRed : UITheme.WarningAmber;
+
+                var row = new Panel
+                {
+                    Location = new Point(0, y),
+                    Size = new Size(Math.Max(240, _pnlWatchlist.Width - 4), 42),
+                    Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                    BackColor = UITheme.IsDarkMode ? Color.FromArgb(20, 29, 46) : Color.FromArgb(248, 250, 252)
+                };
+                row.Paint += (s, e) =>
+                {
+                    using Pen border = new Pen(UITheme.BorderSubtle, 1f);
+                    e.Graphics.DrawRectangle(border, 0, 0, row.Width - 1, row.Height - 1);
+                    using SolidBrush stripe = new SolidBrush(badgeCol);
+                    e.Graphics.FillRectangle(stripe, 0, 0, 3, row.Height);
+                };
+
+                var lblName = new Label
+                {
+                    Text = item.ProductName,
+                    UseMnemonic = false,
+                    Font = UITheme.FontBold,
+                    ForeColor = UITheme.TextPrimary,
+                    BackColor = Color.Transparent,
+                    Location = new Point(10, 4),
+                    Size = new Size(Math.Max(110, row.Width - 102), 18),
+                    Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                    AutoEllipsis = true
+                };
+
+                var lblStock = new Label
+                {
+                    Text = isOut ? $"{item.SKU}  •  Out of Stock" : $"{item.SKU}  •  {item.QuantityInStock} left (min {item.ReorderLevel})",
+                    UseMnemonic = false,
+                    Font = new Font("Segoe UI", 7.75F, FontStyle.Regular),
+                    ForeColor = badgeCol,
+                    BackColor = Color.Transparent,
+                    Location = new Point(10, 22),
+                    Size = new Size(Math.Max(110, row.Width - 102), 16),
+                    Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                    AutoEllipsis = true
+                };
+
+                var btnRestock = new Button
+                {
+                    Text = "Restock",
+                    Size = new Size(76, 26),
+                    Location = new Point(row.Width - 82, 8),
+                    Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                    Padding = new Padding(0)
+                };
+                UITheme.StyleSecondaryButton(btnRestock);
+                btnRestock.Font = UITheme.FontSmall;
+                btnRestock.Click += (s, e) => NavigateToRestockProductRequested?.Invoke(productId);
+
+                row.Controls.Add(lblName);
+                row.Controls.Add(lblStock);
+                row.Controls.Add(btnRestock);
+                _pnlWatchlist.Controls.Add(row);
+                y += 48;
             }
         }
 

@@ -222,6 +222,7 @@ namespace InventoryManagementSystem.Forms
             };
 
             var mnuFile = CreateTopMenu("&File");
+            mnuFile.DropDownItems.Add(CreateSubMenu("&Quick Command Palette", (s, e) => OpenCommandPalette(), Keys.Control | Keys.K));
             mnuFile.DropDownItems.Add(CreateSubMenu("&Refresh View", (s, e) => RefreshActiveView(), Keys.F5));
             mnuFile.DropDownItems.Add(CreateSubMenu("My &Profile", (s, e) => OpenProfileView()));
             mnuFile.DropDownItems.Add(new ToolStripSeparator());
@@ -274,7 +275,7 @@ namespace InventoryManagementSystem.Forms
             {
                 Name = "SidebarPanel",
                 Dock = DockStyle.Left,
-                Width = 212,
+                Width = 228,
                 BackColor = UITheme.SidebarBg
             };
             typeof(Panel).InvokeMember(
@@ -290,38 +291,36 @@ namespace InventoryManagementSystem.Forms
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 using (LinearGradientBrush sbBg = new LinearGradientBrush(
                     _sidebarPanel.ClientRectangle,
-                    Color.FromArgb(10, 20, 42),
-                    Color.FromArgb(6, 13, 28),
+                    Color.FromArgb(14, 19, 29),
+                    Color.FromArgb(10, 14, 22),
                     90f))
                 {
                     g.FillRectangle(sbBg, _sidebarPanel.ClientRectangle);
                 }
 
-                // Sliding glowing active indicator rail along left edge of sidebar
+                // Sliding active indicator rail along left edge of sidebar
                 if (_navIndicatorY > 0f)
                 {
-                    RectangleF pillRect = new RectangleF(3.5f, _navIndicatorY + 5f, 4f, 22f);
-                    using (SolidBrush glow = new SolidBrush(Color.FromArgb(80, 56, 189, 248)))
-                    using (SolidBrush pill = new SolidBrush(Color.FromArgb(56, 189, 248)))
+                    RectangleF pillRect = new RectangleF(4f, _navIndicatorY + 6f, 3.5f, 20f);
+                    using (SolidBrush pill = new SolidBrush(UITheme.ElectricBlue))
                     {
-                        g.FillRectangle(glow, pillRect.X - 1.5f, pillRect.Y - 2f, pillRect.Width + 3f, pillRect.Height + 4f);
                         g.FillRectangle(pill, pillRect);
                     }
                 }
 
-                // Glowing blue right border separating sidebar from dashboard
-                using (Pen rightEdge = new Pen(Color.FromArgb(68, 56, 139, 253), 1f))
+                // Subtle 1px hairline border separating sidebar from workspace
+                using (Pen rightEdge = new Pen(Color.FromArgb(30, 41, 59), 1f))
                 {
                     g.DrawLine(rightEdge, _sidebarPanel.Width - 1, 0, _sidebarPanel.Width - 1, _sidebarPanel.Height);
                 }
 
-                // 3D Glowing Isometric Cube Brand Logo at top center
-                UITheme.DrawIsometricCube(g, new RectangleF(82, 10, 48, 48), glowing: true);
+                // 3D Isometric Cube Brand Logo at top center
+                UITheme.DrawIsometricCube(g, new RectangleF(92, 10, 44, 44), glowing: false);
 
                 // Subtle divider line separating brand header from grouped navigation
-                using (Pen div = new Pen(Color.FromArgb(45, 56, 139, 253), 1f))
+                using (Pen div = new Pen(Color.FromArgb(30, 41, 59), 1f))
                 {
-                    g.DrawLine(div, 16, 117, _sidebarPanel.Width - 16, 117);
+                    g.DrawLine(div, 16, 114, _sidebarPanel.Width - 16, 114);
                 }
             };
 
@@ -333,45 +332,60 @@ namespace InventoryManagementSystem.Forms
                 ForeColor = Color.White,
                 BackColor = Color.Transparent,
                 TextAlign = ContentAlignment.MiddleCenter,
-                Location = new Point(8, 60),
-                Size = new Size(196, 30)
+                Location = new Point(10, 58),
+                Size = new Size(208, 28)
             };
 
             var lblBrandSub = new Label
             {
                 Text = SessionManager.IsAdmin ? "ADMINISTRATOR" : "INVENTORY STAFF",
                 UseMnemonic = false,
-                Font = new Font("Segoe UI Semibold", 7.75F, FontStyle.Bold),
-                ForeColor = SessionManager.IsAdmin ? Color.FromArgb(56, 189, 248) : Color.FromArgb(52, 211, 153),
+                Font = new Font("Segoe UI Semibold", 7.5F, FontStyle.Bold),
+                ForeColor = SessionManager.IsAdmin ? Color.FromArgb(96, 165, 250) : Color.FromArgb(52, 211, 153),
                 BackColor = Color.Transparent,
                 TextAlign = ContentAlignment.MiddleCenter,
-                Location = new Point(8, 92),
-                Size = new Size(196, 20)
+                Location = new Point(10, 88),
+                Size = new Size(208, 18)
             };
 
             _sidebarPanel.Controls.Add(lblBrandName);
             _sidebarPanel.Controls.Add(lblBrandSub);
 
-            // Grouped Navigation Sections tailored per role (OPERATIONS / ANALYTICS / SYSTEM or ACCOUNT)
+            // Quick Command Palette trigger button (Ctrl+K)
+            var btnCommandTrigger = new GradientButton
+            {
+                Text = "Search...            Ctrl+K",
+                IsOutline = true,
+                Location = new Point(14, 122),
+                Size = new Size(200, 30),
+                CornerRadius = 7,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding(12, 0, 0, 0),
+                Font = UITheme.FontSmall
+            };
+            btnCommandTrigger.Click += (s, e) => OpenCommandPalette();
+            _sidebarPanel.Controls.Add(btnCommandTrigger);
+
+            // Grouped Navigation Sections tailored per role (zero truncated labels)
             bool isAdmin = SessionManager.IsAdmin;
-            int navY = 122;
+            int navY = 158;
 
             AddSidebarSectionHeader("OPERATIONS", ref navY, visible: true);
             _btnNavDashboard  = CreateSidebarNavButton("Dashboard", "DASHBOARD", ref navY, visible: true);
             _btnNavProducts   = CreateSidebarNavButton("Products", "PRODUCTS", ref navY, visible: true);
             _btnNavCategories = CreateSidebarNavButton("Categories", "CATEGORIES", ref navY, visible: isAdmin);
             _btnNavSuppliers  = CreateSidebarNavButton("Suppliers", "SUPPLIERS", ref navY, visible: isAdmin);
-            _btnNavStock      = CreateSidebarNavButton("Stock Management", "STOCK", ref navY, visible: isAdmin);
+            _btnNavStock      = CreateSidebarNavButton("Stock Control", "STOCK", ref navY, visible: isAdmin);
             _btnNavStockIn    = CreateSidebarNavButton("Stock In", "STOCKIN", ref navY, visible: !isAdmin);
             _btnNavStockOut   = CreateSidebarNavButton("Stock Out", "STOCKOUT", ref navY, visible: !isAdmin);
 
             AddSidebarSectionHeader("ANALYTICS", ref navY, visible: true);
-            _btnNavTxHistory  = CreateSidebarNavButton("Transaction History", "HISTORY", ref navY, visible: !isAdmin);
+            _btnNavTxHistory  = CreateSidebarNavButton("Transactions", "HISTORY", ref navY, visible: !isAdmin);
             _btnNavReports    = CreateSidebarNavButton("Reports", "REPORTS", ref navY, visible: true);
-            _btnNavActivity   = CreateSidebarNavButton("Activity History", "ACTIVITY", ref navY, visible: isAdmin);
+            _btnNavActivity   = CreateSidebarNavButton("Activity Log", "ACTIVITY", ref navY, visible: isAdmin);
 
             AddSidebarSectionHeader(isAdmin ? "SYSTEM" : "ACCOUNT", ref navY, visible: true);
-            _btnNavUsers      = CreateSidebarNavButton("User Management", "USERS", ref navY, visible: isAdmin);
+            _btnNavUsers      = CreateSidebarNavButton("Users", "USERS", ref navY, visible: isAdmin);
             _btnNavSettings   = CreateSidebarNavButton("Settings", "SETTINGS", ref navY, visible: isAdmin);
             _btnNavProfile    = CreateSidebarNavButton("My Account", "PROFILE", ref navY, visible: !isAdmin);
 
@@ -388,8 +402,8 @@ namespace InventoryManagementSystem.Forms
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
                 Rectangle box = new Rectangle(14, 52, darkModePanel.Width - 28, 40);
                 using (GraphicsPath p = UITheme.CreateRoundedPath(box, 10))
-                using (SolidBrush fill = new SolidBrush(Color.FromArgb(16, 29, 58)))
-                using (Pen border = new Pen(Color.FromArgb(65, 56, 139, 253), 1f))
+                using (SolidBrush fill = new SolidBrush(Color.FromArgb(17, 24, 39)))
+                using (Pen border = new Pen(Color.FromArgb(30, 41, 59), 1f))
                 {
                     e.Graphics.FillPath(fill, p);
                     e.Graphics.DrawPath(border, p);
@@ -398,12 +412,11 @@ namespace InventoryManagementSystem.Forms
 
             var btnLogout = new GradientButton
             {
-                Text = "Logout",
+                Text = "Sign Out",
                 Location = new Point(14, 6),
-                Size = new Size(184, 36),
-                CornerRadius = 9,
-                GradientStart = Color.FromArgb(220, 38, 38),
-                GradientEnd = Color.FromArgb(153, 27, 27),
+                Size = new Size(200, 36),
+                CornerRadius = 8,
+                IsOutline = true,
                 Font = UITheme.FontBold
             };
             btnLogout.Click += (s, e) => PerformLogout();
@@ -413,17 +426,17 @@ namespace InventoryManagementSystem.Forms
                 Text = "Dark Mode",
                 UseMnemonic = false,
                 Font = UITheme.FontBold,
-                ForeColor = Color.FromArgb(219, 234, 254),
-                BackColor = Color.FromArgb(16, 29, 58),
+                ForeColor = Color.FromArgb(203, 213, 225),
+                BackColor = Color.FromArgb(17, 24, 39),
                 TextAlign = ContentAlignment.MiddleLeft,
                 Location = new Point(26, 60),
-                Size = new Size(110, 24)
+                Size = new Size(118, 24)
             };
 
             _tglDarkMode = new ToggleSwitch
             {
                 Checked = AppSettings.Current.DarkMode,
-                Location = new Point(140, 61)
+                Location = new Point(156, 61)
             };
             _tglDarkMode.CheckedChanged += (s, e) =>
             {
@@ -477,15 +490,15 @@ namespace InventoryManagementSystem.Forms
                 Text = text,
                 IconKind = iconKind,
                 IsSidebarItem = true,
-                Location = new Point(12, y),
-                Size = new Size(188, 32),
+                Location = new Point(14, y),
+                Size = new Size(200, 32),
                 CornerRadius = 8,
                 TextAlign = ContentAlignment.MiddleLeft,
                 Padding = new Padding(16, 0, 0, 0),
                 Font = UITheme.FontNavButton,
                 IsOutline = true,
-                GradientStart = Color.FromArgb(24, 48, 92),
-                GradientEnd = Color.FromArgb(18, 36, 72),
+                GradientStart = Color.FromArgb(24, 33, 51),
+                GradientEnd = Color.FromArgb(20, 29, 46),
                 Visible = visible
             };
 
@@ -590,6 +603,7 @@ namespace InventoryManagementSystem.Forms
             _dashboardView.NavigateToActivityRequested += () => _btnNavActivity.PerformClick();
             _dashboardView.NavigateToStockInRequested += () => OpenStockView("IN", 0);
             _dashboardView.NavigateToStockOutRequested += () => OpenStockView("OUT", 0);
+            _dashboardView.NavigateToRestockProductRequested += productId => OpenStockView("IN", productId);
 
             // Wire cross-view updates
             _productsForm.QuickStockInRequested += productId => OpenStockView("IN", productId);
@@ -846,6 +860,68 @@ namespace InventoryManagementSystem.Forms
             else if (active == _userManagementForm) _userManagementForm.RefreshData();
             else if (active == _settingsForm) _settingsForm.RefreshData();
             else if (active == _userProfileForm) _userProfileForm.RefreshData();
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (keyData == (Keys.Control | Keys.K))
+            {
+                OpenCommandPalette();
+                return true;
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        private void OpenCommandPalette()
+        {
+            var entries = new List<CommandPaletteEntry>
+            {
+                new("Dashboard", "Overview, KPIs, and stock health", "Navigate", () => _btnNavDashboard.PerformClick()),
+                new("Products", "Browse, search, or edit inventory catalog", "Navigate", () => _btnNavProducts.PerformClick()),
+                new("Record Stock In", "Receive incoming stock delivery", "Action", () => OpenStockView("IN", 0)),
+                new("Record Stock Out", "Dispatch outgoing stock", "Action", () => OpenStockView("OUT", 0)),
+                new("Low Stock Alerts", "Inspect items at or below reorder level", "Navigate", () => OpenLowStockView()),
+                new("Reports & Exports", "7 reports with CSV & Print/PDF preview", "Navigate", () => _btnNavReports.PerformClick())
+            };
+
+            if (SessionManager.IsAdmin)
+            {
+                entries.Add(new("Categories", "Manage product categories", "Navigate", () => _btnNavCategories.PerformClick()));
+                entries.Add(new("Suppliers", "Manage supplier directory", "Navigate", () => _btnNavSuppliers.PerformClick()));
+                entries.Add(new("Activity Log", "Audit trail of system & user events", "Navigate", () => _btnNavActivity.PerformClick()));
+                entries.Add(new("Users", "Manage accounts and unlock lockouts", "Navigate", () => _btnNavUsers.PerformClick()));
+                entries.Add(new("Settings & Sample Data", "Backups, restore, sample data, and timeout", "Navigate", () => _btnNavSettings.PerformClick()));
+            }
+            else
+            {
+                entries.Add(new("Transactions", "View your recorded stock movements", "Navigate", () => _btnNavTxHistory.PerformClick()));
+                entries.Add(new("My Account", "Update profile and password", "Navigate", () => OpenProfileView()));
+            }
+
+            entries.Add(new("Toggle Dark / Light Mode", "Switch visual theme immediately", "Theme", () => _tglDarkMode.Checked = !_tglDarkMode.Checked));
+            entries.Add(new("Lock / Sign Out Session", "End current session (Ctrl+L)", "Security", () => PerformLogout()));
+
+            try
+            {
+                var products = new ProductRepository().SearchProducts(string.Empty, 0, "ALL");
+                foreach (var p in products)
+                {
+                    int pid = p.ProductID;
+                    entries.Add(new(
+                        $"{p.ProductName} ({p.SKU})",
+                        $"{p.CategoryName}  •  Qty: {p.QuantityInStock}  •  {UITheme.FormatCurrency(p.UnitPrice)}",
+                        "Product",
+                        () =>
+                        {
+                            NavigateTo(_btnNavProducts, _productsForm);
+                            _productsForm.RefreshData(pid);
+                        }));
+                }
+            }
+            catch { }
+
+            using var palette = new CommandPaletteDialog(entries);
+            palette.ShowDialog(this);
         }
 
         private void ShowAboutDialog()

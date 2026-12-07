@@ -45,7 +45,7 @@ namespace InventoryManagementSystem.Theme
             if (UITheme.IsDarkMode)
             {
                 using (GraphicsPath shadowPath = UITheme.CreateRoundedPath(shadowRect, CornerRadius))
-                using (SolidBrush shadowBrush = new SolidBrush(Color.FromArgb(65, 2, 6, 18)))
+                using (SolidBrush shadowBrush = new SolidBrush(Color.FromArgb(42, 0, 0, 0)))
                 {
                     g.FillPath(shadowBrush, shadowPath);
                 }
@@ -53,7 +53,7 @@ namespace InventoryManagementSystem.Theme
             else
             {
                 using (GraphicsPath shadowPath = UITheme.CreateRoundedPath(shadowRect, CornerRadius))
-                using (SolidBrush shadowBrush = new SolidBrush(Color.FromArgb(20, 15, 23, 42)))
+                using (SolidBrush shadowBrush = new SolidBrush(Color.FromArgb(14, 15, 23, 42)))
                 {
                     g.FillPath(shadowBrush, shadowPath);
                 }
@@ -64,38 +64,30 @@ namespace InventoryManagementSystem.Theme
                 if (UITheme.IsDarkMode)
                 {
                     Color topFill = ShowTopGlowTint
-                        ? UITheme.BlendColor(Color.FromArgb(18, 34, 66), GlowAccent, 0.16f)
-                        : Color.FromArgb(16, 29, 56);
-                    Color bottomFill = Color.FromArgb(9, 18, 38);
+                        ? UITheme.BlendColor(Color.FromArgb(17, 24, 39), GlowAccent, 0.06f)
+                        : Color.FromArgb(17, 24, 39);
+                    Color bottomFill = Color.FromArgb(14, 20, 33);
 
                     using (LinearGradientBrush fill = new LinearGradientBrush(rect, topFill, bottomFill, 135f))
                     {
                         g.FillPath(fill, path);
                     }
 
-                    // Soft top glass sheen
-                    Rectangle sheenRect = new Rectangle(rect.X + 1, rect.Y + 1, Math.Max(2, rect.Width - 2), Math.Max(6, rect.Height / 3));
-                    using (GraphicsPath sheenPath = UITheme.CreateRoundedPath(sheenRect, CornerRadius))
-                    using (LinearGradientBrush sheen = new LinearGradientBrush(sheenRect, Color.FromArgb(16, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90f))
-                    {
-                        g.FillPath(sheen, sheenPath);
-                    }
-
-                    // Outer subtle glow rim
+                    // Crisp 1px neutral hairline border (restrained, no loud neon glow)
                     Color borderColor = ShowTopGlowTint
-                        ? Color.FromArgb(135, GlowAccent)
-                        : Color.FromArgb(88, 56, 139, 253);
-                    using (Pen borderPen = new Pen(borderColor, 1.25f))
+                        ? UITheme.BlendColor(Color.FromArgb(30, 41, 59), GlowAccent, 0.24f)
+                        : Color.FromArgb(30, 41, 59);
+                    using (Pen borderPen = new Pen(borderColor, 1f))
                     {
                         g.DrawPath(borderPen, path);
                     }
 
-                    // Crisp subtle top inner highlight line
+                    // Whisper-soft top edge highlight for architectural depth
                     Rectangle innerTop = new Rectangle(rect.X + CornerRadius, rect.Y + 1, Math.Max(1, rect.Width - CornerRadius * 2), 1);
                     Color highlightCol = ShowTopGlowTint
-                        ? Color.FromArgb(130, GlowAccent)
-                        : Color.FromArgb(65, 147, 197, 253);
-                    using (Pen highlightPen = new Pen(highlightCol, 1.2f))
+                        ? Color.FromArgb(46, GlowAccent)
+                        : Color.FromArgb(18, 255, 255, 255);
+                    using (Pen highlightPen = new Pen(highlightCol, 1f))
                     {
                         g.DrawLine(highlightPen, innerTop.Left, innerTop.Top, innerTop.Right, innerTop.Top);
                     }
@@ -110,6 +102,8 @@ namespace InventoryManagementSystem.Theme
                     }
                 }
             }
+
+            base.OnPaint(e);
         }
     }
 
@@ -253,7 +247,7 @@ namespace InventoryManagementSystem.Theme
                     if (_hoverProgress > 0.01f)
                     {
                         int alpha = (int)Math.Round(255 * _hoverProgress);
-                        using (SolidBrush hoverFill = new SolidBrush(Color.FromArgb(alpha, 22, 42, 78)))
+                        using (SolidBrush hoverFill = new SolidBrush(Color.FromArgb(alpha, 24, 33, 51)))
                         {
                             g.FillPath(hoverFill, path);
                         }
@@ -261,10 +255,12 @@ namespace InventoryManagementSystem.Theme
                 }
                 else if (IsOutline)
                 {
-                    Color baseFill = UITheme.IsDarkMode ? Color.FromArgb(14, 26, 52) : Color.FromArgb(245, 248, 252);
-                    Color hovFill = UITheme.IsDarkMode ? Color.FromArgb(24, 46, 86) : Color.FromArgb(236, 243, 255);
-                    Color basePen = UITheme.IsDarkMode ? Color.FromArgb(52, 56, 139, 253) : Color.FromArgb(203, 213, 225);
-                    Color hovPen = Color.FromArgb(140, 56, 189, 248);
+                    bool forceDark = Parent?.Name == "SidebarPanel" || Parent?.Parent?.Name == "SidebarPanel";
+                    bool useDark = UITheme.IsDarkMode || forceDark;
+                    Color baseFill = useDark ? Color.FromArgb(20, 29, 46) : Color.FromArgb(248, 250, 252);
+                    Color hovFill = useDark ? Color.FromArgb(30, 42, 64) : Color.FromArgb(239, 246, 255);
+                    Color basePen = useDark ? Color.FromArgb(45, 58, 82) : Color.FromArgb(203, 213, 225);
+                    Color hovPen = Color.FromArgb(150, 59, 130, 246);
 
                     Color fillC = UITheme.BlendColorAlpha(baseFill, hovFill, _hoverProgress);
                     Color penC = UITheme.BlendColorAlpha(basePen, hovPen, _hoverProgress);
@@ -303,11 +299,12 @@ namespace InventoryManagementSystem.Theme
                 }
             }
 
+            bool forceDarkText = Parent?.Name == "SidebarPanel" || Parent?.Parent?.Name == "SidebarPanel";
             Color textCol = !Enabled
                 ? Color.FromArgb(130, 148, 175)
                 : (IsSidebarItem && IsOutline
                     ? UITheme.BlendColor(Color.FromArgb(165, 190, 224), Color.White, _hoverProgress)
-                    : (IsOutline ? (UITheme.IsDarkMode ? Color.FromArgb(219, 234, 254) : UITheme.TextPrimary) : ForeColor));
+                    : (IsOutline ? ((UITheme.IsDarkMode || forceDarkText) ? Color.FromArgb(219, 234, 254) : UITheme.TextPrimary) : ForeColor));
 
             bool hasIcon = !string.IsNullOrWhiteSpace(IconKind);
             if (hasIcon && TextAlign == ContentAlignment.MiddleLeft)
@@ -894,30 +891,30 @@ namespace InventoryManagementSystem.Theme
     {
         public static bool IsDarkMode { get; set; } = true;
 
-        // Dynamic theme-aware colors
-        public static Color TopBarBg          => IsDarkMode ? Color.FromArgb(8, 15, 31)     : Color.FromArgb(24, 34, 54);
-        public static Color CanvasBg          => IsDarkMode ? Color.FromArgb(9, 17, 36)     : Color.FromArgb(240, 244, 250);
-        public static Color SidebarBg         => IsDarkMode ? Color.FromArgb(10, 19, 40)    : Color.FromArgb(20, 31, 54);
-        public static Color CardSurface       => IsDarkMode ? Color.FromArgb(14, 25, 49)    : Color.White;
-        public static Color InputSurface      => IsDarkMode ? Color.FromArgb(18, 32, 62)    : Color.White;
-        public static Color BorderSubtle      => IsDarkMode ? Color.FromArgb(40, 74, 130)   : Color.FromArgb(216, 224, 236);
+        // Dynamic theme-aware colors (3-tier neutral obsidian palette in Dark Mode)
+        public static Color TopBarBg          => IsDarkMode ? Color.FromArgb(9, 12, 19)     : Color.FromArgb(24, 34, 54);
+        public static Color CanvasBg          => IsDarkMode ? Color.FromArgb(11, 15, 23)    : Color.FromArgb(241, 245, 249);
+        public static Color SidebarBg         => IsDarkMode ? Color.FromArgb(14, 19, 29)    : Color.FromArgb(20, 31, 54);
+        public static Color CardSurface       => IsDarkMode ? Color.FromArgb(17, 24, 39)    : Color.White;
+        public static Color InputSurface      => IsDarkMode ? Color.FromArgb(22, 31, 48)    : Color.White;
+        public static Color BorderSubtle      => IsDarkMode ? Color.FromArgb(30, 41, 59)    : Color.FromArgb(216, 224, 236);
 
-        public static Color TextPrimary       => IsDarkMode ? Color.White                   : Color.FromArgb(15, 23, 42);
-        public static Color TextSecondary     => IsDarkMode ? Color.FromArgb(191, 219, 254) : Color.FromArgb(51, 65, 85);
-        public static Color TextMuted         => IsDarkMode ? Color.FromArgb(147, 174, 212) : Color.FromArgb(100, 116, 139);
+        public static Color TextPrimary       => IsDarkMode ? Color.FromArgb(248, 250, 252) : Color.FromArgb(15, 23, 42);
+        public static Color TextSecondary     => IsDarkMode ? Color.FromArgb(203, 213, 225) : Color.FromArgb(51, 65, 85);
+        public static Color TextMuted         => IsDarkMode ? Color.FromArgb(136, 150, 174) : Color.FromArgb(100, 116, 139);
 
-        public static readonly Color SidebarHover      = Color.FromArgb(24, 46, 86);
-        public static readonly Color SidebarTextMuted  = Color.FromArgb(165, 190, 224);
+        public static readonly Color SidebarHover      = Color.FromArgb(24, 33, 51);
+        public static readonly Color SidebarTextMuted  = Color.FromArgb(148, 163, 184);
         public static readonly Color SidebarTextActive = Color.White;
 
-        // Core Accents matching reference screenshot
+        // Core Accents (60-30-10 restrained semantic palette)
         public static readonly Color PrimaryBlue       = Color.FromArgb(37, 99, 235);    // #2563EB
-        public static readonly Color ElectricBlue      = Color.FromArgb(14, 165, 233);   // #0EA5E9
-        public static readonly Color SuccessGreen      = Color.FromArgb(22, 163, 74);    // #16A34A
+        public static readonly Color ElectricBlue      = Color.FromArgb(59, 130, 246);   // #3B82F6
+        public static readonly Color SuccessGreen      = Color.FromArgb(16, 185, 129);   // #10B981
         public static readonly Color TealGlow          = Color.FromArgb(16, 185, 129);   // #10B981
-        public static readonly Color WarningAmber      = Color.FromArgb(217, 119, 6);    // #D97706
-        public static readonly Color DangerRed         = Color.FromArgb(220, 38, 38);    // #DC2626
-        public static readonly Color PurpleAccent      = Color.FromArgb(124, 58, 237);   // #7C3AED
+        public static readonly Color WarningAmber      = Color.FromArgb(245, 158, 11);   // #F59E0B
+        public static readonly Color DangerRed         = Color.FromArgb(239, 68, 68);    // #EF4444
+        public static readonly Color PurpleAccent      = Color.FromArgb(139, 92, 246);   // #8B5CF6
 
         public static readonly Color SuccessSoftBg     = Color.FromArgb(22, 163, 74);
         public static readonly Color WarningSoftBg     = Color.FromArgb(217, 119, 6);
@@ -1041,36 +1038,23 @@ namespace InventoryManagementSystem.Theme
             g.SmoothingMode = SmoothingMode.AntiAlias;
             using (LinearGradientBrush bg = new LinearGradientBrush(
                 bounds,
-                Color.FromArgb(7, 13, 29),
-                Color.FromArgb(12, 24, 52),
+                Color.FromArgb(11, 15, 23),
+                Color.FromArgb(13, 18, 28),
                 135f))
             {
                 g.FillRectangle(bg, bounds);
             }
 
-            // Subtle electric-blue top-right ambient glow
-            Rectangle glow1 = new Rectangle(bounds.Width - 420, -120, 520, 340);
+            // Whisper-soft architectural top-right slate-blue ambient depth (restrained so data stays crisp)
+            Rectangle glow1 = new Rectangle(bounds.Width - 460, -140, 560, 360);
             using (GraphicsPath gp = new GraphicsPath())
             {
                 gp.AddEllipse(glow1);
                 using (PathGradientBrush pgb = new PathGradientBrush(gp))
                 {
-                    pgb.CenterColor = Color.FromArgb(46, 37, 130, 246);
-                    pgb.SurroundColors = new[] { Color.FromArgb(0, 14, 165, 233) };
+                    pgb.CenterColor = Color.FromArgb(18, 59, 130, 246);
+                    pgb.SurroundColors = new[] { Color.FromArgb(0, 59, 130, 246) };
                     g.FillPath(pgb, gp);
-                }
-            }
-
-            // Subtle bottom-left blue glow
-            Rectangle glow2 = new Rectangle(-120, bounds.Height - 240, 420, 300);
-            using (GraphicsPath gp2 = new GraphicsPath())
-            {
-                gp2.AddEllipse(glow2);
-                using (PathGradientBrush pgb2 = new PathGradientBrush(gp2))
-                {
-                    pgb2.CenterColor = Color.FromArgb(34, 14, 165, 233);
-                    pgb2.SurroundColors = new[] { Color.FromArgb(0, 14, 165, 233) };
-                    g.FillPath(pgb2, gp2);
                 }
             }
         }
@@ -1166,10 +1150,10 @@ namespace InventoryManagementSystem.Theme
                 dgv,
                 new object[] { true });
 
-            dgv.BackgroundColor = IsDarkMode ? Color.FromArgb(11, 20, 40) : Color.White;
+            dgv.BackgroundColor = IsDarkMode ? Color.FromArgb(15, 22, 35) : Color.White;
             dgv.BorderStyle = BorderStyle.None;
             dgv.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
-            dgv.GridColor = IsDarkMode ? Color.FromArgb(24, 42, 76) : Color.FromArgb(234, 238, 245);
+            dgv.GridColor = IsDarkMode ? Color.FromArgb(28, 38, 56) : Color.FromArgb(234, 238, 245);
             dgv.EnableHeadersVisualStyles = false;
             dgv.RowHeadersVisible = false;
             dgv.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
@@ -1182,23 +1166,23 @@ namespace InventoryManagementSystem.Theme
 
             dgv.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
             dgv.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-            dgv.ColumnHeadersHeight = 40;
-            dgv.ColumnHeadersDefaultCellStyle.BackColor = IsDarkMode ? Color.FromArgb(17, 32, 62) : Color.FromArgb(241, 245, 249);
-            dgv.ColumnHeadersDefaultCellStyle.ForeColor = IsDarkMode ? Color.FromArgb(147, 197, 253) : Color.FromArgb(51, 65, 85);
+            dgv.ColumnHeadersHeight = 38;
+            dgv.ColumnHeadersDefaultCellStyle.BackColor = IsDarkMode ? Color.FromArgb(20, 29, 46) : Color.FromArgb(241, 245, 249);
+            dgv.ColumnHeadersDefaultCellStyle.ForeColor = IsDarkMode ? Color.FromArgb(148, 163, 184) : Color.FromArgb(51, 65, 85);
             dgv.ColumnHeadersDefaultCellStyle.Font = FontBold;
             dgv.ColumnHeadersDefaultCellStyle.SelectionBackColor = dgv.ColumnHeadersDefaultCellStyle.BackColor;
             dgv.ColumnHeadersDefaultCellStyle.SelectionForeColor = dgv.ColumnHeadersDefaultCellStyle.ForeColor;
             dgv.ColumnHeadersDefaultCellStyle.Padding = new Padding(10, 0, 10, 0);
 
             dgv.RowTemplate.Height = 42;
-            dgv.DefaultCellStyle.BackColor = IsDarkMode ? Color.FromArgb(11, 20, 40) : Color.White;
+            dgv.DefaultCellStyle.BackColor = IsDarkMode ? Color.FromArgb(15, 22, 35) : Color.White;
             dgv.DefaultCellStyle.ForeColor = IsDarkMode ? Color.FromArgb(241, 245, 249) : Color.FromArgb(15, 23, 42);
             dgv.DefaultCellStyle.Font = FontRegular;
-            dgv.DefaultCellStyle.SelectionBackColor = IsDarkMode ? Color.FromArgb(24, 54, 108) : Color.FromArgb(219, 234, 254);
+            dgv.DefaultCellStyle.SelectionBackColor = IsDarkMode ? Color.FromArgb(30, 48, 82) : Color.FromArgb(219, 234, 254);
             dgv.DefaultCellStyle.SelectionForeColor = IsDarkMode ? Color.White : Color.FromArgb(23, 37, 84);
             dgv.DefaultCellStyle.Padding = new Padding(10, 0, 10, 0);
 
-            dgv.AlternatingRowsDefaultCellStyle.BackColor = IsDarkMode ? Color.FromArgb(14, 25, 48) : Color.FromArgb(248, 250, 253);
+            dgv.AlternatingRowsDefaultCellStyle.BackColor = IsDarkMode ? Color.FromArgb(17, 25, 40) : Color.FromArgb(248, 250, 253);
         }
 
         public static void StyleButton(Button btn, Color bgColor, Color? fgColor = null)
@@ -1219,13 +1203,13 @@ namespace InventoryManagementSystem.Theme
         {
             btn.FlatStyle = FlatStyle.Flat;
             btn.FlatAppearance.BorderSize = 1;
-            btn.FlatAppearance.BorderColor = IsDarkMode ? Color.FromArgb(56, 98, 168) : Color.FromArgb(203, 213, 225);
-            btn.BackColor = IsDarkMode ? Color.FromArgb(18, 33, 62) : Color.White;
-            btn.ForeColor = IsDarkMode ? Color.FromArgb(219, 234, 254) : Color.FromArgb(51, 65, 85);
+            btn.FlatAppearance.BorderColor = IsDarkMode ? Color.FromArgb(45, 58, 82) : Color.FromArgb(203, 213, 225);
+            btn.BackColor = IsDarkMode ? Color.FromArgb(22, 31, 48) : Color.White;
+            btn.ForeColor = IsDarkMode ? Color.FromArgb(226, 232, 240) : Color.FromArgb(51, 65, 85);
             btn.Font = FontBold;
             btn.Cursor = Cursors.Hand;
             btn.TextAlign = ContentAlignment.MiddleCenter;
-            btn.FlatAppearance.MouseOverBackColor = IsDarkMode ? Color.FromArgb(28, 52, 96) : Color.FromArgb(241, 245, 249);
+            btn.FlatAppearance.MouseOverBackColor = IsDarkMode ? Color.FromArgb(30, 42, 64) : Color.FromArgb(241, 245, 249);
             btn.Region = null;
         }
 
