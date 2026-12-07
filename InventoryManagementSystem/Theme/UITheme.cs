@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Runtime.CompilerServices;
 using System.Windows.Forms;
 
 namespace InventoryManagementSystem.Theme
@@ -1124,12 +1125,23 @@ namespace InventoryManagementSystem.Theme
             txt.Font = FontRegular;
         }
 
+        private static readonly ConditionalWeakTable<ComboBox, ThemedComboBoxPainter> _comboPainters = new();
+
         public static void StyleComboBox(ComboBox cbo)
         {
             cbo.BackColor = InputSurface;
             cbo.ForeColor = TextPrimary;
             cbo.FlatStyle = FlatStyle.Flat;
             cbo.Font = FontRegular;
+            cbo.DrawMode = DrawMode.OwnerDrawFixed;
+            cbo.ItemHeight = Math.Max(22, (int)Math.Ceiling(cbo.Font.GetHeight()) + 4);
+
+            if (!_comboPainters.TryGetValue(cbo, out _))
+            {
+                _comboPainters.Add(cbo, new ThemedComboBoxPainter(cbo));
+            }
+
+            cbo.Invalidate();
         }
 
         public static void StyleNumericUpDown(NumericUpDown num)
@@ -1484,6 +1496,199 @@ namespace InventoryManagementSystem.Theme
             }
 
             e.Handled = true;
+        }
+
+        /// <summary>
+        /// Custom-paints WinForms ComboBox borders, dropdown arrow button, and dropdown list items
+        /// so no bright-white native Win32 arrow box or stark white border clashes with Dark Mode.
+        /// </summary>
+        private sealed class ThemedComboBoxPainter : NativeWindow
+        {
+            private const int WM_PAINT = 0x000F;
+            private readonly ComboBox _cbo;
+            private bool _isHovered;
+
+            public ThemedComboBoxPainter(ComboBox cbo)
+            {
+                _cbo = cbo;
+                _cbo.DrawItem += OnDrawItem;
+                _cbo.HandleCreated += OnHandleCreated;
+                _cbo.HandleDestroyed += OnHandleDestroyed;
+                _cbo.Disposed += OnDisposed;
+                _cbo.MouseEnter += OnMouseEnter;
+                _cbo.MouseLeave += OnMouseLeave;
+                _cbo.GotFocus += OnStateChanged;
+                _cbo.LostFocus += OnStateChanged;
+                _cbo.DropDown += OnStateChanged;
+                _cbo.DropDownClosed += OnStateChanged;
+
+                if (_cbo.IsHandleCreated)
+                {
+                    AssignHandle(_cbo.Handle);
+                }
+            }
+
+            private void OnHandleCreated(object? sender, EventArgs e)
+            {
+                if (_cbo.IsHandleCreated && Handle == IntPtr.Zero)
+                {
+                    AssignHandle(_cbo.Handle);
+                }
+            }
+
+            private void OnHandleDestroyed(object? sender, EventArgs e)
+            {
+                if (Handle != IntPtr.Zero)
+                {
+                    ReleaseHandle();
+                }
+            }
+
+            private void OnDisposed(object? sender, EventArgs e)
+            {
+                _cbo.DrawItem -= OnDrawItem;
+                _cbo.HandleCreated -= OnHandleCreated;
+                _cbo.HandleDestroyed -= OnHandleDestroyed;
+                _cbo.Disposed -= OnDisposed;
+                _cbo.MouseEnter -= OnMouseEnter;
+                _cbo.MouseLeave -= OnMouseLeave;
+                _cbo.GotFocus -= OnStateChanged;
+                _cbo.LostFocus -= OnStateChanged;
+                _cbo.DropDown -= OnStateChanged;
+                _cbo.DropDownClosed -= OnStateChanged;
+                if (Handle != IntPtr.Zero)
+                {
+                    ReleaseHandle();
+                }
+            }
+
+            private void OnMouseEnter(object? sender, EventArgs e)
+            {
+                _isHovered = true;
+                _cbo.Invalidate();
+            }
+
+            private void OnMouseLeave(object? sender, EventArgs e)
+            {
+                _isHovered = false;
+                _cbo.Invalidate();
+            }
+
+            private void OnStateChanged(object? sender, EventArgs e)
+            {
+                _cbo.Invalidate();
+            }
+
+            private void OnDrawItem(object? sender, DrawItemEventArgs e)
+            {
+                if (e.Bounds.Width <= 0 || e.Bounds.Height <= 0) return;
+
+                bool isEditBox = e.State.HasFlag(DrawItemState.ComboBoxEdit);
+                bool isSelected = !isEditBox && e.State.HasFlag(DrawItemState.Selected);
+
+                Color bg = isSelected
+                    ? (IsDarkMode ? Color.FromArgb(30, 58, 110) : Color.FromArgb(219, 234, 254))
+                    : InputSurface;
+                Color fg = isSelected
+                    ? (IsDarkMode ? Color.White : Color.FromArgb(23, 37, 84))
+                    : (_cbo.Enabled ? TextPrimary : TextMuted);
+
+                using (SolidBrush bgBrush = new SolidBrush(bg))
+                {
+                    e.Graphics.FillRectangle(bgBrush, e.Bounds);
+                }
+
+                string text = string.Empty;
+                if (e.Index >= 0 && e.Index < _cbo.Items.Count)
+                {
+                    text = _cbo.GetItemText(_cbo.Items[e.Index]) ?? string.Empty;
+                }
+                else if (isEditBox)
+                {
+                    text = _cbo.Text;
+                }
+
+                Rectangle textRect = new Rectangle(
+                    e.Bounds.X + 6,
+                    e.Bounds.Y,
+                    Math.Max(1, e.Bounds.Width - 10),
+                    e.Bounds.Height);
+
+                TextRenderer.DrawText(
+                    e.Graphics,
+                    text,
+                    _cbo.Font,
+                    textRect,
+                    fg,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            }
+
+            protected override void WndProc(ref Message m)
+            {
+                base.WndProc(ref m);
+
+                if (m.Msg == WM_PAINT && Handle != IntPtr.Zero && _cbo.Width > 4 && _cbo.Height > 4)
+                {
+                    PaintChrome();
+                }
+            }
+
+            private void PaintChrome()
+            {
+                using (Graphics g = Graphics.FromHwnd(Handle))
+                {
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+
+                    int w = _cbo.Width;
+                    int h = _cbo.Height;
+                    bool isActive = _cbo.Focused || _cbo.DroppedDown;
+
+                    Color bg = InputSurface;
+                    Color buttonBg = isActive
+                        ? BlendColor(bg, ElectricBlue, IsDarkMode ? 0.16f : 0.10f)
+                        : (_isHovered ? BlendColor(bg, ElectricBlue, IsDarkMode ? 0.10f : 0.06f) : bg);
+                    Color border = isActive
+                        ? ElectricBlue
+                        : (_isHovered
+                            ? (IsDarkMode ? Color.FromArgb(68, 92, 130) : Color.FromArgb(148, 163, 184))
+                            : (IsDarkMode ? Color.FromArgb(45, 58, 82) : Color.FromArgb(203, 213, 225)));
+                    Color arrowColor = isActive ? ElectricBlue : TextSecondary;
+
+                    int buttonWidth = Math.Max(18, SystemInformation.HorizontalScrollBarArrowWidth + 2);
+                    Rectangle buttonRect = new Rectangle(w - buttonWidth - 1, 1, buttonWidth, h - 2);
+
+                    // Erase native white inner halo around the text area
+                    using (Pen innerMask = new Pen(bg, 2f))
+                    {
+                        g.DrawRectangle(innerMask, 1, 1, w - 3, h - 3);
+                    }
+
+                    // Overpaint the bright-white native dropdown arrow button with matching dark/light surface
+                    using (SolidBrush btnBrush = new SolidBrush(buttonBg))
+                    {
+                        g.FillRectangle(btnBrush, buttonRect);
+                    }
+
+                    // Crisp anti-aliased chevron arrow centered inside the dropdown button
+                    float cx = buttonRect.X + buttonRect.Width / 2f;
+                    float cy = buttonRect.Y + buttonRect.Height / 2f;
+                    using (Pen arrowPen = new Pen(arrowColor, 1.5f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                    {
+                        g.DrawLines(arrowPen, new[]
+                        {
+                            new PointF(cx - 3.6f, cy - 1.5f),
+                            new PointF(cx, cy + 2.1f),
+                            new PointF(cx + 3.6f, cy - 1.5f)
+                        });
+                    }
+
+                    // Clean 1px themed outer border
+                    using (Pen borderPen = new Pen(border, 1f))
+                    {
+                        g.DrawRectangle(borderPen, 0, 0, w - 1, h - 1);
+                    }
+                }
+            }
         }
     }
 }
