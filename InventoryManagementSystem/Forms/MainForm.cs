@@ -25,6 +25,7 @@ namespace InventoryManagementSystem.Forms
         private static extern IntPtr SendMessage(IntPtr hWnd, int msg, int wParam, int lParam);
         private const int WM_NCLBUTTONDOWN = 0xA1;
         private const int HT_CAPTION = 0x2;
+        private const int WM_SETREDRAW = 0x000B;
 
         private readonly StockTransactionRepository _txRepo = new StockTransactionRepository();
 
@@ -42,16 +43,15 @@ namespace InventoryManagementSystem.Forms
         private GradientButton _btnToggleSidebar = null!;
         private GradientButton _btnCommandTrigger = null!;
         private GradientButton _btnLogout = null!;
+        private GradientButton _btnThemeCompact = null!;
         private readonly List<Label> _sidebarSectionHeaders = new List<Label>();
-        private readonly ToolTip _sidebarToolTip = new ToolTip { InitialDelay = 250, ReshowDelay = 120 };
+        private readonly List<int> _collapsedDividerYs = new List<int>();
+        private readonly ToolTip _sidebarToolTip = new ToolTip { InitialDelay = 220, ReshowDelay = 100 };
         private Panel _contentHostPanel = null!;
 
         private const int SidebarExpandedWidth = 228;
-        private const int SidebarCollapsedWidth = 68;
+        private const int SidebarCollapsedWidth = 64;
         private bool _isSidebarCollapsed = false;
-        private float _sidebarCurrentWidth = SidebarExpandedWidth;
-        private int _sidebarTargetWidth = SidebarExpandedWidth;
-        private readonly System.Windows.Forms.Timer _sidebarAnimTimer = new System.Windows.Forms.Timer { Interval = 16 };
 
         private ToggleSwitch _tglDarkMode = null!;
 
@@ -115,7 +115,6 @@ namespace InventoryManagementSystem.Forms
 
             _idleWatchdogTimer.Tick += IdleWatchdogTimer_Tick;
             _navAnimTimer.Tick += NavAnimTimer_Tick;
-            _sidebarAnimTimer.Tick += SidebarAnimTimer_Tick;
             Load += MainForm_Load;
             FormClosing += MainForm_FormClosing;
             FormClosed += MainForm_FormClosed;
@@ -158,12 +157,26 @@ namespace InventoryManagementSystem.Forms
             _titleBarPanel.DoubleClick += (s, e) => ToggleMaximize();
             _titleBarPanel.Paint += (s, e) =>
             {
-                UITheme.DrawIsometricCube(e.Graphics, new RectangleF(10, 7, 22, 22), glowing: false);
+                UITheme.DrawIsometricCube(e.Graphics, new RectangleF(46, 7, 22, 22), glowing: false);
                 using (Pen border = new Pen(UITheme.BorderSubtle, 1))
                 {
                     e.Graphics.DrawLine(border, 0, _titleBarPanel.Height - 1, _titleBarPanel.Width, _titleBarPanel.Height - 1);
                 }
             };
+
+            // Fixed-anchor Sidebar Toggle Button (never moves when opening/closing the sidebar)
+            _btnToggleSidebar = new GradientButton
+            {
+                IconKind = "SIDEBAR",
+                IconOnly = true,
+                IsSidebarItem = true,
+                IsOutline = true,
+                Location = new Point(8, 5),
+                Size = new Size(32, 26),
+                CornerRadius = 6
+            };
+            _btnToggleSidebar.Click += (s, e) => ToggleSidebar();
+            _sidebarToolTip.SetToolTip(_btnToggleSidebar, "Collapse sidebar (Ctrl+B)");
 
             string roleBadge = SessionManager.CurrentUser != null
                 ? $"  •  {SessionManager.CurrentUser.FullName} ({SessionManager.CurrentUser.Role})"
@@ -175,7 +188,7 @@ namespace InventoryManagementSystem.Forms
                 Font = new Font("Segoe UI Semibold", 9.25F, FontStyle.Regular),
                 ForeColor = UITheme.TextPrimary,
                 BackColor = Color.Transparent,
-                Location = new Point(38, 9),
+                Location = new Point(74, 9),
                 AutoSize = true
             };
             _lblAppTitle.MouseDown += TitleBar_MouseDown;
@@ -189,6 +202,7 @@ namespace InventoryManagementSystem.Forms
             _btnWinMin = CreateWindowButton("—", Color.FromArgb(30, 58, 110));
             _btnWinMin.Click += (s, e) => WindowState = FormWindowState.Minimized;
 
+            _titleBarPanel.Controls.Add(_btnToggleSidebar);
             _titleBarPanel.Controls.Add(_lblAppTitle);
             _titleBarPanel.Controls.Add(_btnWinMin);
             _titleBarPanel.Controls.Add(_btnWinMax);
@@ -338,33 +352,27 @@ namespace InventoryManagementSystem.Forms
                     g.DrawLine(rightEdge, _sidebarPanel.Width - 1, 0, _sidebarPanel.Width - 1, _sidebarPanel.Height);
                 }
 
-                // 3D Isometric Cube Brand Logo (auto-centers smoothly in both Expanded & Collapsed modes)
-                float cubeSize = _isSidebarCollapsed ? 34f : 44f;
+                // 3D Isometric Cube Brand Logo (auto-centers cleanly in both Expanded & Collapsed modes)
+                float cubeSize = _isSidebarCollapsed ? 32f : 44f;
                 float cubeX = (_sidebarPanel.Width - cubeSize) / 2f;
-                UITheme.DrawIsometricCube(g, new RectangleF(cubeX, 10f, cubeSize, cubeSize), glowing: false);
+                float cubeY = _isSidebarCollapsed ? 14f : 10f;
+                UITheme.DrawIsometricCube(g, new RectangleF(cubeX, cubeY, cubeSize, cubeSize), glowing: false);
 
                 // Subtle divider line separating brand header from grouped navigation
-                int divY = _isSidebarCollapsed ? 86 : 114;
-                int padX = _isSidebarCollapsed ? 12 : 16;
+                int divY = _isSidebarCollapsed ? 58 : 114;
+                int padX = _isSidebarCollapsed ? 14 : 16;
                 using (Pen div = new Pen(UITheme.BorderSubtle, 1f))
                 {
                     g.DrawLine(div, padX, divY, _sidebarPanel.Width - padX, divY);
+                    if (_isSidebarCollapsed)
+                    {
+                        foreach (int sepY in _collapsedDividerYs)
+                        {
+                            g.DrawLine(div, 16, sepY, _sidebarPanel.Width - 16, sepY);
+                        }
+                    }
                 }
             };
-
-            // Sideways Collapse / Expand Toggle Button (« / »)
-            _btnToggleSidebar = new GradientButton
-            {
-                Text = "«",
-                IsOutline = true,
-                Location = new Point(SidebarExpandedWidth - 38, 12),
-                Size = new Size(26, 26),
-                CornerRadius = 6,
-                Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold)
-            };
-            _btnToggleSidebar.Click += (s, e) => ToggleSidebar();
-            _sidebarToolTip.SetToolTip(_btnToggleSidebar, "Collapse sidebar (Ctrl+B)");
-            _sidebarPanel.Controls.Add(_btnToggleSidebar);
 
             _lblBrandName = new Label
             {
@@ -443,9 +451,9 @@ namespace InventoryManagementSystem.Forms
             };
             _darkModePanel.Paint += (s, e) =>
             {
+                if (_isSidebarCollapsed) return;
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                int pad = _isSidebarCollapsed ? 10 : 14;
-                Rectangle box = new Rectangle(pad, 52, Math.Max(20, _darkModePanel.Width - pad * 2), 40);
+                Rectangle box = new Rectangle(14, 52, Math.Max(20, _darkModePanel.Width - 28), 40);
                 Color boxFill = UITheme.IsDarkMode ? Color.FromArgb(17, 24, 39) : Color.FromArgb(241, 245, 249);
                 using (GraphicsPath p = UITheme.CreateRoundedPath(box, 10))
                 using (SolidBrush fill = new SolidBrush(boxFill))
@@ -468,6 +476,20 @@ namespace InventoryManagementSystem.Forms
             };
             _btnLogout.Click += (s, e) => PerformLogout();
             _sidebarToolTip.SetToolTip(_btnLogout, "Sign Out (Ctrl+L)");
+
+            _btnThemeCompact = new GradientButton
+            {
+                IconKind = AppSettings.Current.DarkMode ? "SUN" : "MOON",
+                IconOnly = true,
+                IsSidebarItem = true,
+                IsOutline = true,
+                Location = new Point(12, 10),
+                Size = new Size(40, 34),
+                CornerRadius = 8,
+                Visible = false
+            };
+            _btnThemeCompact.Click += (s, e) => _tglDarkMode.Checked = !_tglDarkMode.Checked;
+            _sidebarToolTip.SetToolTip(_btnThemeCompact, "Toggle Dark / Light Mode");
 
             _lblDarkMode = new Label
             {
@@ -494,6 +516,7 @@ namespace InventoryManagementSystem.Forms
                 ApplyThemeMode(_tglDarkMode.Checked);
             };
 
+            _darkModePanel.Controls.Add(_btnThemeCompact);
             _darkModePanel.Controls.Add(_btnLogout);
             _darkModePanel.Controls.Add(_lblDarkMode);
             _darkModePanel.Controls.Add(_tglDarkMode);
@@ -683,8 +706,6 @@ namespace InventoryManagementSystem.Forms
 
         private void MainForm_FormClosed(object? sender, FormClosedEventArgs e)
         {
-            _sidebarAnimTimer.Stop();
-            _sidebarAnimTimer.Dispose();
             _sidebarToolTip.Dispose();
             _navAnimTimer.Stop();
             _navAnimTimer.Dispose();
@@ -695,87 +716,122 @@ namespace InventoryManagementSystem.Forms
 
         public void ToggleSidebar()
         {
-            SetSidebarCollapsed(!_isSidebarCollapsed, animate: IsHandleCreated && Visible);
+            SetSidebarCollapsed(!_isSidebarCollapsed, animate: false);
         }
 
-        public void SetSidebarCollapsed(bool collapsed, bool animate = true)
+        public void SetSidebarCollapsed(bool collapsed, bool animate = false)
         {
+            _ = animate;
             _isSidebarCollapsed = collapsed;
-            _sidebarTargetWidth = collapsed ? SidebarCollapsedWidth : SidebarExpandedWidth;
-
-            _btnToggleSidebar.Text = collapsed ? "»" : "«";
             _sidebarToolTip.SetToolTip(_btnToggleSidebar, collapsed ? "Expand sidebar (Ctrl+B)" : "Collapse sidebar (Ctrl+B)");
 
-            ApplySidebarCollapsedLayout(collapsed);
-
-            if (!animate)
+            bool canFreeze = IsHandleCreated && Visible;
+            if (canFreeze) SendMessage(Handle, WM_SETREDRAW, 0, 0);
+            try
             {
-                _sidebarAnimTimer.Stop();
-                _sidebarCurrentWidth = _sidebarTargetWidth;
-                _sidebarPanel.Width = _sidebarTargetWidth;
-                _sidebarPanel.Invalidate(true);
-                return;
+                SuspendLayout();
+                _sidebarPanel.Width = collapsed ? SidebarCollapsedWidth : SidebarExpandedWidth;
+                ApplySidebarCollapsedLayout(collapsed);
+                ResumeLayout(true);
             }
-
-            _sidebarAnimTimer.Start();
-        }
-
-        private void SidebarAnimTimer_Tick(object? sender, EventArgs e)
-        {
-            float diff = _sidebarTargetWidth - _sidebarCurrentWidth;
-            if (Math.Abs(diff) < 1.2f)
+            finally
             {
-                _sidebarCurrentWidth = _sidebarTargetWidth;
-                _sidebarPanel.Width = _sidebarTargetWidth;
-                _sidebarAnimTimer.Stop();
+                if (canFreeze)
+                {
+                    SendMessage(Handle, WM_SETREDRAW, 1, 0);
+                    Invalidate(true);
+                    Update();
+                }
             }
-            else
-            {
-                _sidebarCurrentWidth += diff * 0.34f;
-                _sidebarPanel.Width = (int)Math.Round(_sidebarCurrentWidth);
-            }
-            _sidebarPanel.Invalidate();
         }
 
         private void ApplySidebarCollapsedLayout(bool collapsed)
         {
             _sidebarPanel.SuspendLayout();
+            _collapsedDividerYs.Clear();
 
             _lblBrandName.Visible = !collapsed;
             _lblBrandSub.Visible = !collapsed;
 
+            bool isAdmin = SessionManager.IsAdmin;
+
             if (collapsed)
             {
-                _btnToggleSidebar.Location = new Point(21, 52);
-                _btnCommandTrigger.Location = new Point(12, 96);
-                _btnCommandTrigger.Size = new Size(44, 32);
+                _btnCommandTrigger.Location = new Point(12, 68);
+                _btnCommandTrigger.Size = new Size(40, 34);
                 _btnCommandTrigger.IconOnly = true;
 
-                int y = 138;
                 foreach (var hdr in _sidebarSectionHeaders) hdr.Visible = false;
-                foreach (var btn in _navButtons)
+
+                int y = 112;
+                void PlaceRailBtn(GradientButton b)
                 {
-                    if (!btn.Visible) continue;
-                    btn.Location = new Point(12, y);
-                    btn.Size = new Size(44, 34);
-                    btn.IconOnly = true;
+                    if (!b.Visible) return;
+                    b.Location = new Point(12, y);
+                    b.Size = new Size(40, 34);
+                    b.IconOnly = true;
                     y += 38;
                 }
 
-                _btnLogout.Location = new Point(12, 6);
-                _btnLogout.Size = new Size(44, 36);
+                void AddRailDivider()
+                {
+                    y += 3;
+                    _collapsedDividerYs.Add(y);
+                    y += 8;
+                }
+
+                // OPERATIONS
+                PlaceRailBtn(_btnNavDashboard);
+                PlaceRailBtn(_btnNavProducts);
+                if (isAdmin)
+                {
+                    PlaceRailBtn(_btnNavCategories);
+                    PlaceRailBtn(_btnNavSuppliers);
+                    PlaceRailBtn(_btnNavStock);
+                }
+                else
+                {
+                    PlaceRailBtn(_btnNavStockIn);
+                    PlaceRailBtn(_btnNavStockOut);
+                }
+
+                AddRailDivider();
+
+                // ANALYTICS
+                if (!isAdmin) PlaceRailBtn(_btnNavTxHistory);
+                PlaceRailBtn(_btnNavReports);
+                if (isAdmin) PlaceRailBtn(_btnNavActivity);
+
+                AddRailDivider();
+
+                // SYSTEM / ACCOUNT
+                if (isAdmin)
+                {
+                    PlaceRailBtn(_btnNavUsers);
+                    PlaceRailBtn(_btnNavSettings);
+                }
+                else
+                {
+                    PlaceRailBtn(_btnNavProfile);
+                }
+
+                // Bottom rail: clean Sun/Moon icon + Sign Out icon
+                _darkModePanel.Height = 96;
+                _btnThemeCompact.Visible = true;
+                _btnThemeCompact.Location = new Point(12, 8);
+                _btnThemeCompact.Size = new Size(40, 34);
+                _btnLogout.Location = new Point(12, 50);
+                _btnLogout.Size = new Size(40, 34);
                 _btnLogout.IconOnly = true;
                 _lblDarkMode.Visible = false;
-                _tglDarkMode.Location = new Point(12, 61);
+                _tglDarkMode.Visible = false;
             }
             else
             {
-                _btnToggleSidebar.Location = new Point(SidebarExpandedWidth - 38, 12);
                 _btnCommandTrigger.Location = new Point(14, 122);
                 _btnCommandTrigger.Size = new Size(200, 30);
                 _btnCommandTrigger.IconOnly = false;
 
-                bool isAdmin = SessionManager.IsAdmin;
                 int y = 158;
                 int hdrIdx = 0;
 
@@ -831,10 +887,13 @@ namespace InventoryManagementSystem.Forms
                     PlaceBtn(_btnNavProfile);
                 }
 
+                _darkModePanel.Height = 104;
+                _btnThemeCompact.Visible = false;
                 _btnLogout.Location = new Point(14, 6);
                 _btnLogout.Size = new Size(200, 36);
                 _btnLogout.IconOnly = false;
                 _lblDarkMode.Visible = true;
+                _tglDarkMode.Visible = true;
                 _tglDarkMode.Location = new Point(156, 61);
             }
 
@@ -1072,6 +1131,8 @@ namespace InventoryManagementSystem.Forms
             foreach (var hdr in _sidebarSectionHeaders) hdr.ForeColor = hdrCol;
             _lblDarkMode.ForeColor = UITheme.TextPrimary;
             _lblDarkMode.BackColor = isDark ? Color.FromArgb(17, 24, 39) : Color.FromArgb(241, 245, 249);
+            _btnThemeCompact.IconKind = isDark ? "SUN" : "MOON";
+            _btnThemeCompact.Invalidate();
             _sidebarPanel.Invalidate(true);
             _darkModePanel.Invalidate(true);
 

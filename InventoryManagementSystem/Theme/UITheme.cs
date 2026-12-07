@@ -1474,6 +1474,25 @@ namespace InventoryManagementSystem.Theme
                     g.DrawLine(pen, x + 11, y + 5, x + 14, y + 8);
                     g.DrawLine(pen, x + 11, y + 11, x + 14, y + 8);
                     break;
+                case "SIDEBAR":
+                    g.DrawRectangle(pen, x + 1.5f, y + 2.5f, w - 3f, h - 5f);
+                    g.DrawLine(pen, x + 6f, y + 2.5f, x + 6f, y + h - 2.5f);
+                    break;
+                case "SUN":
+                    g.DrawEllipse(pen, x + 4.5f, y + 4.5f, 7f, 7f);
+                    g.DrawLine(pen, x + 8, y + 1.2f, x + 8, y + 2.8f);
+                    g.DrawLine(pen, x + 8, y + 13.2f, x + 8, y + 14.8f);
+                    g.DrawLine(pen, x + 1.2f, y + 8, x + 2.8f, y + 8);
+                    g.DrawLine(pen, x + 13.2f, y + 8, x + 14.8f, y + 8);
+                    g.DrawLine(pen, x + 3.2f, y + 3.2f, x + 4.4f, y + 4.4f);
+                    g.DrawLine(pen, x + 11.6f, y + 11.6f, x + 12.8f, y + 12.8f);
+                    g.DrawLine(pen, x + 12.8f, y + 3.2f, x + 11.6f, y + 4.4f);
+                    g.DrawLine(pen, x + 4.4f, y + 11.6f, x + 3.2f, y + 12.8f);
+                    break;
+                case "MOON":
+                    g.DrawArc(pen, x + 2.5f, y + 2.2f, 11.5f, 11.5f, 45, 250);
+                    g.DrawArc(pen, x + 6f, y + 3.2f, 7.5f, 7.5f, 95, 165);
+                    break;
                 default:
                     g.FillEllipse(brush, x + 5, y + 5, 6, 6);
                     break;
