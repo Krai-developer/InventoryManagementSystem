@@ -237,9 +237,15 @@ namespace InventoryManagementSystem.Forms
         private void BtnSaveProfile_Click(object? sender, EventArgs e)
         {
             bool ok = _userRepo.UpdateOwnProfile(_txtFullName.Text, _txtEmail.Text, out string msg);
-            MessageBox.Show(msg, ok ? "Profile Updated" : "Validation Error",
-                MessageBoxButtons.OK, ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
-            if (ok) RefreshData();
+            if (ok)
+            {
+                UITheme.ShowToast(this, msg);
+                RefreshData();
+            }
+            else
+            {
+                MessageBox.Show(msg, "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
         private void BtnUpdatePwd_Click(object? sender, EventArgs e)
@@ -250,7 +256,7 @@ namespace InventoryManagementSystem.Forms
                 _txtCurrentPwd.Clear();
                 _txtNewPwd.Clear();
                 _txtConfirmPwd.Clear();
-                MessageBox.Show(msg, "Password Updated", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                UITheme.ShowToast(this, msg);
             }
             else
             {

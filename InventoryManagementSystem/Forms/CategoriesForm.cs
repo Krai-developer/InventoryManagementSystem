@@ -346,14 +346,12 @@ namespace InventoryManagementSystem.Forms
                 if (_selectedCategoryId == 0)
                 {
                     _categoryRepo.AddCategory(category);
-                    MessageBox.Show($"Category '{category.CategoryName}' saved.", "Saved",
-                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    UITheme.ShowToast(this, $"Category '{category.CategoryName}' saved.");
                 }
                 else
                 {
                     _categoryRepo.UpdateCategory(category);
-                    MessageBox.Show($"Category '{category.CategoryName}' updated.", "Updated",
-                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    UITheme.ShowToast(this, $"Category '{category.CategoryName}' updated.");
                 }
 
                 LoadGrid();

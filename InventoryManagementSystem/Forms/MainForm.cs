@@ -50,6 +50,9 @@ namespace InventoryManagementSystem.Forms
         private GradientButton _btnNavProfile = null!;
         private readonly List<GradientButton> _navButtons = new List<GradientButton>();
         private GradientButton? _activeNavButton;
+        private float _navIndicatorY = -1f;
+        private float _navIndicatorTargetY = -1f;
+        private readonly System.Windows.Forms.Timer _navAnimTimer = new System.Windows.Forms.Timer { Interval = 16 };
 
         private DashboardView _dashboardView = null!;
         private ProductsForm _productsForm = null!;
@@ -91,6 +94,7 @@ namespace InventoryManagementSystem.Forms
             InitializeViews();
 
             _idleWatchdogTimer.Tick += IdleWatchdogTimer_Tick;
+            _navAnimTimer.Tick += NavAnimTimer_Tick;
             Load += MainForm_Load;
             FormClosing += MainForm_FormClosing;
             FormClosed += MainForm_FormClosed;
@@ -273,10 +277,17 @@ namespace InventoryManagementSystem.Forms
                 Width = 212,
                 BackColor = UITheme.SidebarBg
             };
+            typeof(Panel).InvokeMember(
+                "DoubleBuffered",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.SetProperty,
+                null,
+                _sidebarPanel,
+                new object[] { true });
             _sidebarPanel.Paint += (s, e) =>
             {
                 if (_sidebarPanel.ClientRectangle.Width <= 0 || _sidebarPanel.ClientRectangle.Height <= 0) return;
                 Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
                 using (LinearGradientBrush sbBg = new LinearGradientBrush(
                     _sidebarPanel.ClientRectangle,
                     Color.FromArgb(10, 20, 42),
@@ -284,6 +295,18 @@ namespace InventoryManagementSystem.Forms
                     90f))
                 {
                     g.FillRectangle(sbBg, _sidebarPanel.ClientRectangle);
+                }
+
+                // Sliding glowing active indicator rail along left edge of sidebar
+                if (_navIndicatorY > 0f)
+                {
+                    RectangleF pillRect = new RectangleF(3.5f, _navIndicatorY + 5f, 4f, 22f);
+                    using (SolidBrush glow = new SolidBrush(Color.FromArgb(80, 56, 189, 248)))
+                    using (SolidBrush pill = new SolidBrush(Color.FromArgb(56, 189, 248)))
+                    {
+                        g.FillRectangle(glow, pillRect.X - 1.5f, pillRect.Y - 2f, pillRect.Width + 3f, pillRect.Height + 4f);
+                        g.FillRectangle(pill, pillRect);
+                    }
                 }
 
                 // Glowing blue right border separating sidebar from dashboard
@@ -595,9 +618,26 @@ namespace InventoryManagementSystem.Forms
 
         private void MainForm_FormClosed(object? sender, FormClosedEventArgs e)
         {
+            _navAnimTimer.Stop();
+            _navAnimTimer.Dispose();
             _idleWatchdogTimer.Stop();
             _idleWatchdogTimer.Dispose();
             Application.RemoveMessageFilter(_activityFilter);
+        }
+
+        private void NavAnimTimer_Tick(object? sender, EventArgs e)
+        {
+            float diff = _navIndicatorTargetY - _navIndicatorY;
+            if (Math.Abs(diff) < 0.6f)
+            {
+                _navIndicatorY = _navIndicatorTargetY;
+                _navAnimTimer.Stop();
+            }
+            else
+            {
+                _navIndicatorY += diff * 0.34f;
+            }
+            _sidebarPanel.Invalidate(new Rectangle(0, 118, 12, _sidebarPanel.Height - 220));
         }
 
         private void IdleWatchdogTimer_Tick(object? sender, EventArgs e)
@@ -744,6 +784,17 @@ namespace InventoryManagementSystem.Forms
             activeBtn.GradientEnd = UITheme.PrimaryBlue;
             activeBtn.ForeColor = Color.White;
             activeBtn.Invalidate();
+
+            _navIndicatorTargetY = activeBtn.Top;
+            if (_navIndicatorY < 0f || !IsHandleCreated || !Visible)
+            {
+                _navIndicatorY = _navIndicatorTargetY;
+                _sidebarPanel.Invalidate(new Rectangle(0, 118, 12, _sidebarPanel.Height - 220));
+            }
+            else
+            {
+                _navAnimTimer.Start();
+            }
 
             _contentHostPanel.SuspendLayout();
             _contentHostPanel.Controls.Clear();

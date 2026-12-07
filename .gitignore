@@ -10,6 +10,7 @@
 
 ## Publish / Temp outputs
 publish/
+netlify-deploy/
 *.tmp
 Thumbs.db
 .DS_Store

@@ -336,7 +336,7 @@ namespace InventoryManagementSystem.Forms
 
             if (_txRepo.RecordStockMovement(p.ProductID, "IN", qty, refNo, "Restocked from Low Stock screen", out string msg))
             {
-                MessageBox.Show(msg, "Restocked", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                UITheme.ShowToast(this, msg);
                 LoadAlerts();
                 StockRestocked?.Invoke();
             }

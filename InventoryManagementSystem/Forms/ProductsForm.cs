@@ -962,12 +962,12 @@ namespace InventoryManagementSystem.Forms
                 if (_selectedProductId == 0)
                 {
                     _productRepo.AddProduct(product);
-                    MessageBox.Show($"Product '{product.ProductName}' saved.", "Product Added", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    UITheme.ShowToast(this, $"Product '{product.ProductName}' saved.");
                 }
                 else
                 {
                     _productRepo.UpdateProduct(product);
-                    MessageBox.Show($"Product '{product.ProductName}' updated.", "Product Updated", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    UITheme.ShowToast(this, $"Product '{product.ProductName}' updated.");
                 }
 
                 ApplyFilters(showNotFoundMessage: false);

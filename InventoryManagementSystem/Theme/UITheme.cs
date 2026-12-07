@@ -120,6 +120,8 @@ namespace InventoryManagementSystem.Theme
     {
         private bool _isHovered = false;
         private bool _isPressed = false;
+        private float _hoverProgress = 0f;
+        private System.Windows.Forms.Timer? _hoverTimer;
 
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public Color GradientStart { get; set; } = Color.FromArgb(37, 99, 235);
@@ -161,7 +163,7 @@ namespace InventoryManagementSystem.Theme
         protected override void OnMouseEnter(EventArgs e)
         {
             _isHovered = true;
-            Invalidate();
+            StartHoverAnimation();
             base.OnMouseEnter(e);
         }
 
@@ -169,8 +171,50 @@ namespace InventoryManagementSystem.Theme
         {
             _isHovered = false;
             _isPressed = false;
-            Invalidate();
+            StartHoverAnimation();
             base.OnMouseLeave(e);
+        }
+
+        private void StartHoverAnimation()
+        {
+            if (!IsHandleCreated || !Visible)
+            {
+                _hoverProgress = _isHovered ? 1f : 0f;
+                Invalidate();
+                return;
+            }
+
+            if (_hoverTimer == null)
+            {
+                _hoverTimer = new System.Windows.Forms.Timer { Interval = 16 };
+                _hoverTimer.Tick += (s, e) =>
+                {
+                    float target = _isHovered ? 1f : 0f;
+                    float step = 0.22f;
+                    if (Math.Abs(_hoverProgress - target) <= step)
+                    {
+                        _hoverProgress = target;
+                        _hoverTimer.Stop();
+                    }
+                    else
+                    {
+                        _hoverProgress += target > _hoverProgress ? step : -step;
+                    }
+                    Invalidate();
+                };
+            }
+            _hoverTimer.Start();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _hoverTimer?.Stop();
+                _hoverTimer?.Dispose();
+                _hoverTimer = null;
+            }
+            base.Dispose(disposing);
         }
 
         protected override void OnMouseDown(MouseEventArgs mevent)
@@ -206,9 +250,10 @@ namespace InventoryManagementSystem.Theme
                 }
                 else if (IsSidebarItem && IsOutline)
                 {
-                    if (_isHovered)
+                    if (_hoverProgress > 0.01f)
                     {
-                        using (SolidBrush hoverFill = new SolidBrush(Color.FromArgb(22, 42, 78)))
+                        int alpha = (int)Math.Round(255 * _hoverProgress);
+                        using (SolidBrush hoverFill = new SolidBrush(Color.FromArgb(alpha, 22, 42, 78)))
                         {
                             g.FillPath(hoverFill, path);
                         }
@@ -216,12 +261,13 @@ namespace InventoryManagementSystem.Theme
                 }
                 else if (IsOutline)
                 {
-                    Color fillC = _isHovered
-                        ? (UITheme.IsDarkMode ? Color.FromArgb(24, 46, 86) : Color.FromArgb(236, 243, 255))
-                        : (UITheme.IsDarkMode ? Color.FromArgb(14, 26, 52) : Color.FromArgb(245, 248, 252));
-                    Color penC = _isHovered
-                        ? Color.FromArgb(140, 56, 189, 248)
-                        : (UITheme.IsDarkMode ? Color.FromArgb(52, 56, 139, 253) : Color.FromArgb(203, 213, 225));
+                    Color baseFill = UITheme.IsDarkMode ? Color.FromArgb(14, 26, 52) : Color.FromArgb(245, 248, 252);
+                    Color hovFill = UITheme.IsDarkMode ? Color.FromArgb(24, 46, 86) : Color.FromArgb(236, 243, 255);
+                    Color basePen = UITheme.IsDarkMode ? Color.FromArgb(52, 56, 139, 253) : Color.FromArgb(203, 213, 225);
+                    Color hovPen = Color.FromArgb(140, 56, 189, 248);
+
+                    Color fillC = UITheme.BlendColorAlpha(baseFill, hovFill, _hoverProgress);
+                    Color penC = UITheme.BlendColorAlpha(basePen, hovPen, _hoverProgress);
                     using (SolidBrush fill = new SolidBrush(fillC))
                     using (Pen pen = new Pen(penC, 1.1f))
                     {
@@ -232,18 +278,17 @@ namespace InventoryManagementSystem.Theme
                 else
                 {
                     Color c1 = _isPressed ? ControlPaint.Dark(GradientStart, 0.1f)
-                             : _isHovered ? ControlPaint.Light(GradientStart, 0.12f)
-                             : GradientStart;
+                             : UITheme.BlendColor(GradientStart, ControlPaint.Light(GradientStart, 0.14f), _hoverProgress);
                     Color c2 = _isPressed ? ControlPaint.Dark(GradientEnd, 0.1f)
-                             : _isHovered ? ControlPaint.Light(GradientEnd, 0.12f)
-                             : GradientEnd;
+                             : UITheme.BlendColor(GradientEnd, ControlPaint.Light(GradientEnd, 0.14f), _hoverProgress);
 
                     using (LinearGradientBrush grad = new LinearGradientBrush(rect, c1, c2, 115f))
                     {
                         g.FillPath(grad, path);
                     }
 
-                    using (Pen rim = new Pen(Color.FromArgb(_isHovered ? 190 : 110, Color.White), 1f))
+                    int rimAlpha = (int)Math.Round(110 + (85 * _hoverProgress));
+                    using (Pen rim = new Pen(Color.FromArgb(Math.Clamp(rimAlpha, 0, 255), Color.White), 1f))
                     {
                         g.DrawPath(rim, path);
                     }
@@ -261,15 +306,15 @@ namespace InventoryManagementSystem.Theme
             Color textCol = !Enabled
                 ? Color.FromArgb(130, 148, 175)
                 : (IsSidebarItem && IsOutline
-                    ? (_isHovered ? Color.White : Color.FromArgb(165, 190, 224))
+                    ? UITheme.BlendColor(Color.FromArgb(165, 190, 224), Color.White, _hoverProgress)
                     : (IsOutline ? (UITheme.IsDarkMode ? Color.FromArgb(219, 234, 254) : UITheme.TextPrimary) : ForeColor));
 
             bool hasIcon = !string.IsNullOrWhiteSpace(IconKind);
             if (hasIcon && TextAlign == ContentAlignment.MiddleLeft)
             {
                 Color iconCol = IsSidebarItem && IsOutline
-                    ? (_isHovered ? Color.FromArgb(56, 189, 248) : Color.FromArgb(148, 175, 214))
-                    : (IsOutline ? (_isHovered ? Color.FromArgb(56, 189, 248) : Color.FromArgb(147, 197, 253)) : Color.White);
+                    ? UITheme.BlendColor(Color.FromArgb(148, 175, 214), Color.FromArgb(56, 189, 248), _hoverProgress)
+                    : (IsOutline ? UITheme.BlendColor(Color.FromArgb(147, 197, 253), Color.FromArgb(56, 189, 248), _hoverProgress) : Color.White);
                 UITheme.DrawNavIcon(g, IconKind, new RectangleF(14, (Height - 16) / 2f, 16, 16), iconCol);
             }
 
@@ -294,6 +339,8 @@ namespace InventoryManagementSystem.Theme
     public class ToggleSwitch : Control
     {
         private bool _checked = true;
+        private float _knobProgress = 1f;
+        private System.Windows.Forms.Timer? _animTimer;
 
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public bool Checked
@@ -304,7 +351,7 @@ namespace InventoryManagementSystem.Theme
                 if (_checked != value)
                 {
                     _checked = value;
-                    Invalidate();
+                    StartKnobAnimation();
                     CheckedChanged?.Invoke(this, EventArgs.Empty);
                 }
             }
@@ -325,6 +372,49 @@ namespace InventoryManagementSystem.Theme
             BackColor = Color.Transparent;
         }
 
+        private void StartKnobAnimation()
+        {
+            float target = _checked ? 1f : 0f;
+            if (!IsHandleCreated || !Visible)
+            {
+                _knobProgress = target;
+                Invalidate();
+                return;
+            }
+
+            if (_animTimer == null)
+            {
+                _animTimer = new System.Windows.Forms.Timer { Interval = 16 };
+                _animTimer.Tick += (s, e) =>
+                {
+                    float t = _checked ? 1f : 0f;
+                    float diff = t - _knobProgress;
+                    if (Math.Abs(diff) < 0.04f)
+                    {
+                        _knobProgress = t;
+                        _animTimer.Stop();
+                    }
+                    else
+                    {
+                        _knobProgress += diff * 0.34f;
+                    }
+                    Invalidate();
+                };
+            }
+            _animTimer.Start();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _animTimer?.Stop();
+                _animTimer?.Dispose();
+                _animTimer = null;
+            }
+            base.Dispose(disposing);
+        }
+
         protected override void OnClick(EventArgs e)
         {
             Checked = !Checked;
@@ -339,27 +429,22 @@ namespace InventoryManagementSystem.Theme
             Rectangle track = new Rectangle(1, 1, Width - 3, Height - 3);
             using (GraphicsPath path = UITheme.CreateRoundedPath(track, track.Height / 2))
             {
-                if (_checked)
+                Color offCol = Color.FromArgb(148, 163, 184);
+                Color cStart = UITheme.BlendColor(offCol, Color.FromArgb(14, 165, 233), _knobProgress);
+                Color cEnd = UITheme.BlendColor(offCol, Color.FromArgb(37, 99, 235), _knobProgress);
+                using (LinearGradientBrush bg = new LinearGradientBrush(track, cStart, cEnd, 0f))
                 {
-                    using (LinearGradientBrush bg = new LinearGradientBrush(track, Color.FromArgb(14, 165, 233), Color.FromArgb(37, 99, 235), 0f))
-                    {
-                        g.FillPath(bg, path);
-                    }
-                }
-                else
-                {
-                    using (SolidBrush bg = new SolidBrush(Color.FromArgb(148, 163, 184)))
-                    {
-                        g.FillPath(bg, path);
-                    }
+                    g.FillPath(bg, path);
                 }
             }
 
             int knobSize = Height - 6;
-            int knobX = _checked ? Width - knobSize - 4 : 3;
+            float minX = 3f;
+            float maxX = Width - knobSize - 4f;
+            float knobX = minX + (maxX - minX) * _knobProgress;
             using (SolidBrush knob = new SolidBrush(Color.White))
             {
-                g.FillEllipse(knob, knobX, 3, knobSize, knobSize);
+                g.FillEllipse(knob, knobX, 3f, knobSize, knobSize);
             }
         }
     }
@@ -438,6 +523,9 @@ namespace InventoryManagementSystem.Theme
         private int _inStock;
         private int _lowStock;
         private int _outOfStock;
+        private float _animStep = 1f;
+        private float _sweepProgress = 1f;
+        private System.Windows.Forms.Timer? _sweepTimer;
 
         public DonutChartControl()
         {
@@ -456,7 +544,48 @@ namespace InventoryManagementSystem.Theme
             _inStock = Math.Max(0, inStock);
             _lowStock = Math.Max(0, lowStock);
             _outOfStock = Math.Max(0, outOfStock);
+
+            int total = _inStock + _lowStock + _outOfStock;
+            if (!IsHandleCreated || !Visible || total == 0)
+            {
+                _animStep = 1f;
+                _sweepProgress = 1f;
+                _sweepTimer?.Stop();
+                Invalidate();
+                return;
+            }
+
+            _animStep = 0f;
+            _sweepProgress = 0f;
+            if (_sweepTimer == null)
+            {
+                _sweepTimer = new System.Windows.Forms.Timer { Interval = 16 };
+                _sweepTimer.Tick += (s, e) =>
+                {
+                    _animStep = Math.Min(1f, _animStep + 0.045f);
+                    float inv = 1f - _animStep;
+                    _sweepProgress = 1f - (inv * inv * inv); // Cubic ease-out (~360ms)
+                    if (_animStep >= 1f)
+                    {
+                        _sweepProgress = 1f;
+                        _sweepTimer.Stop();
+                    }
+                    Invalidate();
+                };
+            }
+            _sweepTimer.Start();
             Invalidate();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _sweepTimer?.Stop();
+                _sweepTimer?.Dispose();
+                _sweepTimer = null;
+            }
+            base.Dispose(disposing);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -477,14 +606,16 @@ namespace InventoryManagementSystem.Theme
                 g.DrawEllipse(trackPen, arcRect);
             }
 
-            if (total > 0)
+            if (total > 0 && _sweepProgress > 0.005f)
             {
                 float startAngle = -90f;
+                float remainingDeg = 360f * _sweepProgress;
 
                 void DrawSlice(int value, Color color)
                 {
-                    if (value <= 0) return;
-                    float sweep = 360f * value / total;
+                    if (value <= 0 || remainingDeg <= 0.1f) return;
+                    float fullSweep = 360f * value / total;
+                    float sweep = Math.Min(fullSweep, remainingDeg);
                     if (sweep > 359.5f) sweep = 359.5f;
                     using (Pen slicePen = new Pen(color, thickness))
                     {
@@ -492,7 +623,8 @@ namespace InventoryManagementSystem.Theme
                         slicePen.EndCap = LineCap.Flat;
                         g.DrawArc(slicePen, arcRect, startAngle, sweep);
                     }
-                    startAngle += sweep;
+                    startAngle += fullSweep;
+                    remainingDeg -= sweep;
                 }
 
                 DrawSlice(_inStock, Color.FromArgb(14, 165, 233));    // Electric Blue
@@ -500,8 +632,9 @@ namespace InventoryManagementSystem.Theme
                 DrawSlice(_outOfStock, Color.FromArgb(239, 68, 68));  // Crimson Red
             }
 
-            // Center label: Total Count + "Products"
-            string numText = total.ToString("N0");
+            // Center label: Animated Total Count + "Products"
+            int displayCount = (int)Math.Round(total * _sweepProgress);
+            string numText = displayCount.ToString("N0");
             using (Font numFont = new Font("Segoe UI", 16F, FontStyle.Bold))
             using (Font subFont = new Font("Segoe UI", 8F, FontStyle.Regular))
             using (SolidBrush numBrush = new SolidBrush(UITheme.TextPrimary))
@@ -514,6 +647,223 @@ namespace InventoryManagementSystem.Theme
                 g.DrawString(numText, numFont, numBrush, (Width - numSz.Width) / 2f, centerY - numSz.Height + 6);
                 g.DrawString("Products", subFont, subBrush, (Width - subSz.Width) / 2f, centerY + 3);
             }
+        }
+    }
+
+    public enum ToastKind
+    {
+        Success,
+        Info,
+        Warning
+    }
+
+    /// <summary>
+    /// Non-blocking slide-in toast notification banner anchored at the top-right of the active window.
+    /// Replaces disruptive routine "Saved!" MessageBoxes while keeping keyboard/scanner focus intact.
+    /// </summary>
+    public sealed class ToastNotificationBanner : Control
+    {
+        private readonly string _message;
+        private readonly ToastKind _kind;
+        private readonly System.Windows.Forms.Timer _animTimer;
+        private readonly System.Windows.Forms.Timer _holdTimer;
+        private float _slideProgress = 0f; // 0 = offscreen right, 1 = docked
+        private bool _closing = false;
+        private int _targetLeft;
+        private int _startLeft;
+
+        public ToastNotificationBanner(Form host, string message, ToastKind kind)
+        {
+            _message = message;
+            _kind = kind;
+
+            SetStyle(ControlStyles.AllPaintingInWmPaint |
+                     ControlStyles.UserPaint |
+                     ControlStyles.ResizeRedraw |
+                     ControlStyles.OptimizedDoubleBuffer, true);
+            DoubleBuffered = true;
+            Name = "ActiveToastBanner";
+            Cursor = Cursors.Hand;
+
+            int width = Math.Min(380, Math.Max(260, host.ClientSize.Width - 48));
+            Size measured = TextRenderer.MeasureText(
+                message,
+                UITheme.FontBold,
+                new Size(width - 62, 160),
+                TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+            int height = Math.Max(52, measured.Height + 24);
+            Size = new Size(width, height);
+            BackColor = UITheme.IsDarkMode ? Color.FromArgb(14, 27, 54) : Color.White;
+
+            UpdateSlideBounds(host);
+            Location = new Point(_startLeft, GetTopOffset(host));
+            Anchor = AnchorStyles.Top | AnchorStyles.Right;
+
+            _animTimer = new System.Windows.Forms.Timer { Interval = 16 };
+            _holdTimer = new System.Windows.Forms.Timer { Interval = 2900 };
+
+            _animTimer.Tick += AnimTimer_Tick;
+            _holdTimer.Tick += (s, e) =>
+            {
+                _holdTimer.Stop();
+                BeginDismiss();
+            };
+
+            Click += (s, e) => BeginDismiss();
+        }
+
+        private static int GetTopOffset(Form host) => host.MainMenuStrip != null ? 68 : 48;
+
+        private void UpdateSlideBounds(Form host)
+        {
+            _targetLeft = Math.Max(16, host.ClientSize.Width - Width - 22);
+            _startLeft = host.ClientSize.Width + 12;
+        }
+
+        public void ShowAnimated()
+        {
+            if (Parent is Form host)
+            {
+                UpdateSlideBounds(host);
+            }
+            BringToFront();
+            _animTimer.Start();
+            _holdTimer.Start();
+        }
+
+        public void BeginDismiss()
+        {
+            if (_closing) return;
+            _closing = true;
+            _holdTimer.Stop();
+            _animTimer.Start();
+        }
+
+        private void AnimTimer_Tick(object? sender, EventArgs e)
+        {
+            if (IsDisposed || Parent is not Form host)
+            {
+                _animTimer.Stop();
+                return;
+            }
+
+            UpdateSlideBounds(host);
+
+            if (!_closing)
+            {
+                _slideProgress = Math.Min(1f, _slideProgress + 0.14f);
+                float inv = 1f - _slideProgress;
+                float eased = 1f - (inv * inv * inv);
+                Left = (int)Math.Round(_startLeft + (_targetLeft - _startLeft) * eased);
+                if (_slideProgress >= 1f)
+                {
+                    Left = _targetLeft;
+                    _animTimer.Stop();
+                }
+            }
+            else
+            {
+                _slideProgress = Math.Max(0f, _slideProgress - 0.16f);
+                float eased = _slideProgress * _slideProgress;
+                Left = (int)Math.Round(_startLeft + (_targetLeft - _startLeft) * eased);
+                if (_slideProgress <= 0f)
+                {
+                    _animTimer.Stop();
+                    Parent?.Controls.Remove(this);
+                    Dispose();
+                }
+            }
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            if (Width > 4 && Height > 4)
+            {
+                using GraphicsPath gp = UITheme.CreateRoundedPath(new Rectangle(0, 0, Width, Height), 10);
+                Region = new Region(gp);
+            }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+            Color accent = _kind switch
+            {
+                ToastKind.Warning => UITheme.WarningAmber,
+                ToastKind.Info => UITheme.ElectricBlue,
+                _ => UITheme.SuccessGreen
+            };
+
+            Color bgTop = UITheme.IsDarkMode ? Color.FromArgb(17, 33, 66) : Color.FromArgb(255, 255, 255);
+            Color bgBot = UITheme.IsDarkMode ? Color.FromArgb(11, 22, 46) : Color.FromArgb(246, 249, 254);
+
+            Rectangle rect = new Rectangle(0, 0, Width - 1, Height - 1);
+            using (GraphicsPath path = UITheme.CreateRoundedPath(rect, 10))
+            using (LinearGradientBrush fill = new LinearGradientBrush(rect, bgTop, bgBot, 90f))
+            using (Pen border = new Pen(Color.FromArgb(175, accent), 1.4f))
+            {
+                g.FillPath(fill, path);
+                g.DrawPath(border, path);
+            }
+
+            // Left accent stripe
+            using (SolidBrush bar = new SolidBrush(accent))
+            {
+                g.FillRectangle(bar, 0, 0, 5, Height);
+            }
+
+            // Status icon circle
+            int iconY = (Height - 24) / 2;
+            Rectangle iconCircle = new Rectangle(15, iconY, 24, 24);
+            using (SolidBrush circleFill = new SolidBrush(Color.FromArgb(UITheme.IsDarkMode ? 45 : 32, accent)))
+            using (Pen iconPen = new Pen(accent, 2.1f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+            {
+                g.FillEllipse(circleFill, iconCircle);
+                if (_kind == ToastKind.Success)
+                {
+                    g.DrawLines(iconPen, new[]
+                    {
+                        new PointF(21.5f, iconY + 12.5f),
+                        new PointF(25.5f, iconY + 16.5f),
+                        new PointF(33f, iconY + 8.5f)
+                    });
+                }
+                else
+                {
+                    g.DrawLine(iconPen, 27f, iconY + 7f, 27f, iconY + 13.5f);
+                    using SolidBrush dot = new SolidBrush(accent);
+                    g.FillEllipse(dot, 25.7f, iconY + 16.2f, 2.6f, 2.6f);
+                }
+            }
+
+            Rectangle textRect = new Rectangle(48, 8, Width - 74, Height - 16);
+            TextRenderer.DrawText(
+                g,
+                _message,
+                UITheme.FontBold,
+                textRect,
+                UITheme.TextPrimary,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+
+            // Subtle dismiss '×'
+            Rectangle closeRect = new Rectangle(Width - 24, 6, 18, 18);
+            TextRenderer.DrawText(g, "×", UITheme.FontBold, closeRect, UITheme.TextMuted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _animTimer.Stop();
+                _animTimer.Dispose();
+                _holdTimer.Stop();
+                _holdTimer.Dispose();
+            }
+            base.Dispose(disposing);
         }
     }
 
@@ -608,10 +958,50 @@ namespace InventoryManagementSystem.Theme
 
         public static Color BlendColor(Color baseColor, Color accent, float ratio)
         {
-            int r = (int)(baseColor.R * (1 - ratio) + accent.R * ratio);
-            int g = (int)(baseColor.G * (1 - ratio) + accent.G * ratio);
-            int b = (int)(baseColor.B * (1 - ratio) + accent.B * ratio);
+            float t = Math.Clamp(ratio, 0f, 1f);
+            int r = (int)(baseColor.R * (1 - t) + accent.R * t);
+            int g = (int)(baseColor.G * (1 - t) + accent.G * t);
+            int b = (int)(baseColor.B * (1 - t) + accent.B * t);
             return Color.FromArgb(Math.Clamp(r, 0, 255), Math.Clamp(g, 0, 255), Math.Clamp(b, 0, 255));
+        }
+
+        public static Color BlendColorAlpha(Color baseColor, Color accent, float ratio)
+        {
+            float t = Math.Clamp(ratio, 0f, 1f);
+            int a = (int)(baseColor.A * (1 - t) + accent.A * t);
+            int r = (int)(baseColor.R * (1 - t) + accent.R * t);
+            int g = (int)(baseColor.G * (1 - t) + accent.G * t);
+            int b = (int)(baseColor.B * (1 - t) + accent.B * t);
+            return Color.FromArgb(Math.Clamp(a, 0, 255), Math.Clamp(r, 0, 255), Math.Clamp(g, 0, 255), Math.Clamp(b, 0, 255));
+        }
+
+        /// <summary>
+        /// Displays a non-blocking slide-in toast notification in the top-right corner of the active Form.
+        /// Safe to call even in headless tests (quietly no-ops if no visible Form hosts the control).
+        /// </summary>
+        public static void ShowToast(Control? caller, string message, ToastKind kind = ToastKind.Success)
+        {
+            if (string.IsNullOrWhiteSpace(message)) return;
+
+            Form? host = caller?.FindForm();
+            if (host == null && Application.OpenForms.Count > 0)
+            {
+                host = Application.OpenForms[Application.OpenForms.Count - 1];
+            }
+            if (host == null || host.IsDisposed || !host.IsHandleCreated) return;
+
+            for (int i = host.Controls.Count - 1; i >= 0; i--)
+            {
+                if (host.Controls[i] is ToastNotificationBanner oldToast)
+                {
+                    host.Controls.RemoveAt(i);
+                    oldToast.Dispose();
+                }
+            }
+
+            var toast = new ToastNotificationBanner(host, message.Trim(), kind);
+            host.Controls.Add(toast);
+            toast.ShowAnimated();
         }
 
         public static GraphicsPath CreateRoundedPath(Rectangle rect, int radius)
@@ -871,7 +1261,7 @@ namespace InventoryManagementSystem.Theme
         {
             foreach (Control c in parent.Controls)
             {
-                if (c.Name == "SidebarPanel" || c.Name == "TitleBarPanel")
+                if (c.Name == "SidebarPanel" || c.Name == "TitleBarPanel" || c is ToastNotificationBanner)
                     continue;
                 if (c is GlassCardPanel || c is GradientButton || c is DonutChartControl || c is ToggleSwitch || c is PasswordStrengthMeter)
                 {

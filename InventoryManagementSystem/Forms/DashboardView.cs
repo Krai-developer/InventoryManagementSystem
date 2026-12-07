@@ -40,7 +40,7 @@ namespace InventoryManagementSystem.Forms
         private Label _lblAdminName = null!;
         private Label _lblDateTime = null!;
 
-        // Summary KPI Labels
+        // Summary KPI Labels + Smooth Count-Up Animation State
         private Label _lblTotalProductsValue = null!;
         private Label _lblTotalProductsMeta = null!;
         private Label _lblTotalStockValue = null!;
@@ -48,6 +48,14 @@ namespace InventoryManagementSystem.Forms
         private Label _lblLowStockValue = null!;
         private Label _lblTotalValueAmount = null!;
         private Label _lblTotalValueMeta = null!;
+
+        private System.Windows.Forms.Timer? _kpiAnimTimer;
+        private float _kpiAnimStep = 1f;
+        private int _kpiStartProducts, _kpiTargetProducts;
+        private int _kpiStartStock, _kpiTargetStock;
+        private int _kpiStartLow, _kpiTargetLow;
+        private decimal _kpiStartValue, _kpiTargetValue;
+        private bool _hasAnimatedOnce = false;
 
         // Inventory List Controls + Pagination
         private TextBox _txtSearch = null!;
@@ -896,18 +904,12 @@ namespace InventoryManagementSystem.Forms
                     _lblAdminName.Text = $"{SessionManager.CurrentUser.FullName} ({SessionManager.CurrentUser.Role})";
                 }
 
-                // 1. Load live KPI metrics
+                // 1. Load live KPI metrics (with smooth 60 FPS count-up easing when visible)
                 DashboardSummary summary = _txRepo.GetDashboardSummary();
-                _lblTotalProductsValue.Text = summary.TotalProducts.ToString("N0");
                 _lblTotalProductsMeta.Text = $"{summary.TotalCategories} categories";
-
-                _lblTotalStockValue.Text = summary.TotalUnitsInStock.ToString("N0");
                 _lblTotalStockMeta.Text = "Units on hand";
-
-                _lblLowStockValue.Text = summary.LowStockCount.ToString("N0");
-
-                _lblTotalValueAmount.Text = UITheme.FormatCurrency(summary.TotalInventoryValue);
                 _lblTotalValueMeta.Text = $"{summary.TodayTransactionsCount} moves today";
+                AnimateKpiValues(summary.TotalProducts, summary.TotalUnitsInStock, summary.LowStockCount, summary.TotalInventoryValue);
 
                 // 2. Update Donut Chart + Legend
                 int outCount = summary.OutOfStockCount;
@@ -1110,6 +1112,7 @@ namespace InventoryManagementSystem.Forms
                 {
                     _productRepo.DeleteProduct(p.ProductID);
                     RefreshDashboard();
+                    UITheme.ShowToast(this, $"Deleted '{p.ProductName}' ({p.SKU}).", ToastKind.Info);
                 }
                 catch (Exception ex)
                 {
@@ -1195,6 +1198,89 @@ namespace InventoryManagementSystem.Forms
                 _pnlActivityList.Controls.Add(row);
                 y += 30;
             }
+        }
+
+        private void AnimateKpiValues(int products, int stock, int lowStock, decimal totalVal)
+        {
+            if (!IsHandleCreated || !Visible || (products == 0 && stock == 0 && lowStock == 0 && totalVal == 0m && !_hasAnimatedOnce))
+            {
+                _kpiAnimTimer?.Stop();
+                _kpiTargetProducts = products;
+                _kpiTargetStock = stock;
+                _kpiTargetLow = lowStock;
+                _kpiTargetValue = totalVal;
+                _lblTotalProductsValue.Text = products.ToString("N0");
+                _lblTotalStockValue.Text = stock.ToString("N0");
+                _lblLowStockValue.Text = lowStock.ToString("N0");
+                _lblTotalValueAmount.Text = UITheme.FormatCurrency(totalVal);
+                return;
+            }
+
+            _kpiStartProducts = _hasAnimatedOnce ? _kpiTargetProducts : 0;
+            _kpiStartStock = _hasAnimatedOnce ? _kpiTargetStock : 0;
+            _kpiStartLow = _hasAnimatedOnce ? _kpiTargetLow : 0;
+            _kpiStartValue = _hasAnimatedOnce ? _kpiTargetValue : 0m;
+
+            _kpiTargetProducts = products;
+            _kpiTargetStock = stock;
+            _kpiTargetLow = lowStock;
+            _kpiTargetValue = totalVal;
+            _hasAnimatedOnce = true;
+
+            if (_kpiStartProducts == _kpiTargetProducts &&
+                _kpiStartStock == _kpiTargetStock &&
+                _kpiStartLow == _kpiTargetLow &&
+                _kpiStartValue == _kpiTargetValue)
+            {
+                _lblTotalProductsValue.Text = products.ToString("N0");
+                _lblTotalStockValue.Text = stock.ToString("N0");
+                _lblLowStockValue.Text = lowStock.ToString("N0");
+                _lblTotalValueAmount.Text = UITheme.FormatCurrency(totalVal);
+                return;
+            }
+
+            _kpiAnimStep = 0f;
+            if (_kpiAnimTimer == null)
+            {
+                _kpiAnimTimer = new System.Windows.Forms.Timer { Interval = 16 };
+                _kpiAnimTimer.Tick += (s, e) =>
+                {
+                    _kpiAnimStep = Math.Min(1f, _kpiAnimStep + 0.048f);
+                    float inv = 1f - _kpiAnimStep;
+                    float eased = 1f - (inv * inv * inv);
+
+                    int curP = (int)Math.Round(_kpiStartProducts + (_kpiTargetProducts - _kpiStartProducts) * eased);
+                    int curS = (int)Math.Round(_kpiStartStock + (_kpiTargetStock - _kpiStartStock) * eased);
+                    int curL = (int)Math.Round(_kpiStartLow + (_kpiTargetLow - _kpiStartLow) * eased);
+                    decimal curV = _kpiStartValue + (_kpiTargetValue - _kpiStartValue) * (decimal)eased;
+
+                    _lblTotalProductsValue.Text = curP.ToString("N0");
+                    _lblTotalStockValue.Text = curS.ToString("N0");
+                    _lblLowStockValue.Text = curL.ToString("N0");
+                    _lblTotalValueAmount.Text = UITheme.FormatCurrency(curV);
+
+                    if (_kpiAnimStep >= 1f)
+                    {
+                        _lblTotalProductsValue.Text = _kpiTargetProducts.ToString("N0");
+                        _lblTotalStockValue.Text = _kpiTargetStock.ToString("N0");
+                        _lblLowStockValue.Text = _kpiTargetLow.ToString("N0");
+                        _lblTotalValueAmount.Text = UITheme.FormatCurrency(_kpiTargetValue);
+                        _kpiAnimTimer.Stop();
+                    }
+                };
+            }
+            _kpiAnimTimer.Start();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _kpiAnimTimer?.Stop();
+                _kpiAnimTimer?.Dispose();
+                _kpiAnimTimer = null;
+            }
+            base.Dispose(disposing);
         }
     }
 }

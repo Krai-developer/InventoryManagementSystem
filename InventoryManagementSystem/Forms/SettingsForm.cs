@@ -12,10 +12,12 @@ namespace InventoryManagementSystem.Forms
     public class SettingsForm : UserControl
     {
         private readonly BackupService _backupService = new BackupService();
+        private readonly SampleDataService _sampleDataService = new SampleDataService();
 
         private Label _lblTitle = null!;
         private GlassCardPanel _backupCard = null!;
         private GlassCardPanel _restoreCard = null!;
+        private GlassCardPanel _sampleDataCard = null!;
         private GlassCardPanel _sessionCard = null!;
 
         public event Action? DataRestored;
@@ -36,13 +38,14 @@ namespace InventoryManagementSystem.Forms
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
-                RowCount = 5,
+                RowCount = 6,
                 Padding = new Padding(22, 14, 22, 16),
                 BackColor = Color.Transparent,
                 AutoScroll = true
             };
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 152));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 114));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 114));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 114));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -198,7 +201,64 @@ namespace InventoryManagementSystem.Forms
             _restoreCard.Controls.Add(btnRestore);
             root.Controls.Add(_restoreCard, 0, 2);
 
-            // 3. Session Security Card
+            // 3. Sample Inventory Data Card (1-Click Demo Seeder & Safe Cleanup)
+            _sampleDataCard = new GlassCardPanel
+            {
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 2, 0, 10),
+                Padding = new Padding(22, 16, 22, 16)
+            };
+
+            var lblSampleHeader = new Label
+            {
+                Text = "Sample Inventory Data",
+                UseMnemonic = false,
+                Font = UITheme.FontSectionHeader,
+                ForeColor = UITheme.TextPrimary,
+                BackColor = Color.Transparent,
+                Location = new Point(22, 14),
+                AutoSize = true
+            };
+
+            var sampleBtnRow = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                BackColor = Color.Transparent,
+                Location = new Point(22, 50),
+                Margin = new Padding(0)
+            };
+
+            var btnLoadSample = new GradientButton
+            {
+                Text = "Load Sample Data",
+                Size = new Size(176, 38),
+                Margin = new Padding(0, 0, 12, 0),
+                CornerRadius = 10,
+                GradientStart = Color.FromArgb(16, 185, 129),
+                GradientEnd = Color.FromArgb(5, 150, 105)
+            };
+            btnLoadSample.Click += BtnLoadSample_Click;
+
+            var btnClearSample = new Button
+            {
+                Text = "Clear Sample Data",
+                Size = new Size(164, 38),
+                Margin = new Padding(0)
+            };
+            UITheme.StyleSecondaryButton(btnClearSample);
+            btnClearSample.Click += BtnClearSample_Click;
+
+            sampleBtnRow.Controls.Add(btnLoadSample);
+            sampleBtnRow.Controls.Add(btnClearSample);
+
+            _sampleDataCard.Controls.Add(lblSampleHeader);
+            _sampleDataCard.Controls.Add(sampleBtnRow);
+            root.Controls.Add(_sampleDataCard, 0, 3);
+
+            // 4. Session Security Card
             _sessionCard = new GlassCardPanel
             {
                 Dock = DockStyle.Fill,
@@ -280,7 +340,7 @@ namespace InventoryManagementSystem.Forms
 
             _sessionCard.Controls.Add(lblSessionHeader);
             _sessionCard.Controls.Add(idleRow);
-            root.Controls.Add(_sessionCard, 0, 3);
+            root.Controls.Add(_sessionCard, 0, 4);
 
             Controls.Add(root);
         }
@@ -313,7 +373,7 @@ namespace InventoryManagementSystem.Forms
                 bool ok = _backupService.CreateBackup(sfd.FileName, out string msg, passphrase);
                 if (ok)
                 {
-                    MessageBox.Show(msg, "Backup Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    UITheme.ShowToast(this, "Backup saved successfully.");
                 }
                 else
                 {
@@ -369,12 +429,53 @@ namespace InventoryManagementSystem.Forms
                 if (ok)
                 {
                     DataRestored?.Invoke();
-                    MessageBox.Show(msg, "Restore Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    UITheme.ShowToast(this, "Backup restored successfully.");
                 }
                 else
                 {
                     MessageBox.Show(msg, "Restore Failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
+            }
+        }
+
+        private void BtnLoadSample_Click(object? sender, EventArgs e)
+        {
+            if (_sampleDataService.LoadSampleData(out string msg))
+            {
+                DataRestored?.Invoke();
+                UITheme.ShowToast(this, msg);
+            }
+            else
+            {
+                MessageBox.Show(msg, "Sample Data Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void BtnClearSample_Click(object? sender, EventArgs e)
+        {
+            if (!_sampleDataService.HasSampleData())
+            {
+                UITheme.ShowToast(this, "No sample data is currently loaded.", ToastKind.Info);
+                return;
+            }
+
+            if (MessageBox.Show(
+                "Remove all DEMO-* sample products and sample transactions?\n\nYour own products, categories, suppliers, and accounts will not be affected.",
+                "Clear Sample Data",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question) != DialogResult.Yes)
+            {
+                return;
+            }
+
+            if (_sampleDataService.ClearSampleData(out string msg))
+            {
+                DataRestored?.Invoke();
+                UITheme.ShowToast(this, msg, ToastKind.Info);
+            }
+            else
+            {
+                MessageBox.Show(msg, "Sample Data Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 

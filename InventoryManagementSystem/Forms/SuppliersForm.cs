@@ -362,14 +362,12 @@ namespace InventoryManagementSystem.Forms
                 if (_selectedSupplierId == 0)
                 {
                     _supplierRepo.AddSupplier(supplier);
-                    MessageBox.Show($"Supplier '{supplier.SupplierName}' saved.", "Supplier Added",
-                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    UITheme.ShowToast(this, $"Supplier '{supplier.SupplierName}' saved.");
                 }
                 else
                 {
                     _supplierRepo.UpdateSupplier(supplier);
-                    MessageBox.Show($"Supplier '{supplier.SupplierName}' updated.", "Supplier Updated",
-                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    UITheme.ShowToast(this, $"Supplier '{supplier.SupplierName}' updated.");
                 }
 
                 LoadGrid();

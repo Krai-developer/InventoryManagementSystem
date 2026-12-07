@@ -370,19 +370,26 @@ namespace InventoryManagementSystem.Forms
 
             if (matched != null)
             {
+                bool alreadySelected = _cboProduct.SelectedValue is int curId && curId == matched.ProductID;
                 _cboProduct.SelectedValue = matched.ProductID;
+                if (alreadySelected && _transactionType != "ADJUST" && _numQuantity.Value < _numQuantity.Maximum)
+                {
+                    _numQuantity.Value += 1;
+                    UITheme.ShowToast(this, $"Scanned {matched.SKU} — Quantity: {_numQuantity.Value}", ToastKind.Info);
+                }
+                else
+                {
+                    if (_numQuantity.Value <= 0 && _transactionType != "ADJUST")
+                        _numQuantity.Value = 1;
+                    UITheme.ShowToast(this, $"Selected {matched.ProductName} ({matched.SKU})", ToastKind.Info);
+                }
                 UpdateProductPreview();
                 _txtQuickSku.Clear();
-                _numQuantity.Focus();
-                _numQuantity.Select(0, _numQuantity.Value.ToString().Length);
+                _txtQuickSku.Focus();
             }
             else
             {
-                MessageBox.Show(
-                    $"No product found matching '{query}'.",
-                    "Product Not Found",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+                UITheme.ShowToast(this, $"No product found matching '{query}'.", ToastKind.Warning);
                 _txtQuickSku.SelectAll();
                 _txtQuickSku.Focus();
             }
@@ -632,7 +639,7 @@ namespace InventoryManagementSystem.Forms
 
                     if (adjOk)
                     {
-                        MessageBox.Show(adjMsg, "Adjustment Saved", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        UITheme.ShowToast(this, adjMsg);
                         int keepId = selectedProduct.ProductID;
                         _txtReferenceNo.Clear();
                         _txtRemarks.Clear();
@@ -712,7 +719,7 @@ namespace InventoryManagementSystem.Forms
 
                 if (ok)
                 {
-                    MessageBox.Show(resultMessage, "Saved", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    UITheme.ShowToast(this, resultMessage);
                     int keepProductId = selectedProduct.ProductID;
                     _numQuantity.Value = 1;
                     _txtRemarks.Clear();
