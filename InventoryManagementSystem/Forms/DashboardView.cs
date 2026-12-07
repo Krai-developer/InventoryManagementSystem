@@ -110,57 +110,48 @@ namespace InventoryManagementSystem.Forms
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 156F));  // Row 3: Bottom Activity + Info Card
 
             // =================================================================
-            // ROW 0: DASHBOARD WELCOME HEADER
+            // ROW 0: DASHBOARD WELCOME HEADER (2-Column Auto-Reflow — Zero Right-Edge Clipping)
             // =================================================================
-            var headerPanel = new Panel
+            var headerPanel = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
-                MinimumSize = new Size(0, 68),
+                ColumnCount = 2,
+                RowCount = 1,
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                Margin = new Padding(0, 0, 0, 6),
+                Margin = new Padding(0, 0, 0, 8),
+                Padding = new Padding(0),
                 BackColor = Color.Transparent
             };
-            headerPanel.Paint += (s, e) =>
+            headerPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            headerPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
+            var leftHeaderHost = new Panel
+            {
+                Dock = DockStyle.Fill,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Margin = new Padding(0),
+                Padding = new Padding(14, 0, 8, 4),
+                BackColor = Color.Transparent
+            };
+            leftHeaderHost.Paint += (s, e) =>
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                // Left electric-blue vertical accent bar
-                using (SolidBrush bar = new SolidBrush(UITheme.ElectricBlue))
-                {
-                    e.Graphics.FillRectangle(bar, 2, 6, 4, 42);
-                }
-
-                // Right circular User Avatar + online dot (placed cleanly on the far right so text never clips)
-                int avX = headerPanel.Width - 46;
-                int avY = 8;
-                Rectangle avRect = new Rectangle(avX, avY, 38, 38);
-                using (Pen ring = new Pen(UITheme.ElectricBlue, 2f))
-                using (SolidBrush fill = new SolidBrush(Color.FromArgb(20, 40, 82)))
-                {
-                    e.Graphics.FillEllipse(fill, avRect);
-                    e.Graphics.DrawEllipse(ring, avRect);
-                }
-                // Simple user silhouette inside circle
-                using (SolidBrush white = new SolidBrush(Color.White))
-                {
-                    e.Graphics.FillEllipse(white, avX + 13, avY + 8, 12, 12);
-                    e.Graphics.FillPie(white, avX + 8, avY + 21, 22, 18, 180, 180);
-                }
-                using (SolidBrush onlineDot = new SolidBrush(UITheme.TealGlow))
-                {
-                    e.Graphics.FillEllipse(onlineDot, avX + 28, avY + 28, 9, 9);
-                }
+                using SolidBrush bar = new SolidBrush(UITheme.ElectricBlue);
+                e.Graphics.FillRectangle(bar, 2, 6, 4, 42);
             };
 
             var welcomeStack = new FlowLayoutPanel
             {
+                Dock = DockStyle.Fill,
                 FlowDirection = FlowDirection.TopDown,
                 WrapContents = false,
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 BackColor = Color.Transparent,
-                Location = new Point(14, 0),
-                Padding = new Padding(0, 0, 0, 4)
+                Margin = new Padding(0),
+                Padding = new Padding(0)
             };
 
             _lblWelcome = new Label
@@ -187,6 +178,84 @@ namespace InventoryManagementSystem.Forms
 
             welcomeStack.Controls.Add(_lblWelcome);
             welcomeStack.Controls.Add(_lblWelcomeSub);
+            leftHeaderHost.Controls.Add(welcomeStack);
+
+            // Right-docked cluster: [Actions] [User Name + Date] [Avatar] — never overflows or clips
+            var rightHeaderCluster = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                BackColor = Color.Transparent,
+                Margin = new Padding(8, 4, 0, 0),
+                Padding = new Padding(0)
+            };
+
+            if (SessionManager.CanManageProducts)
+            {
+                var btnHeaderStockIn = new Button
+                {
+                    Text = "Stock In",
+                    Size = new Size(88, 34),
+                    Margin = new Padding(0, 6, 8, 0)
+                };
+                UITheme.StyleSecondaryButton(btnHeaderStockIn);
+                btnHeaderStockIn.Click += (s, e) => NavigateToStockInRequested?.Invoke();
+
+                var btnPrimaryAdd = new GradientButton
+                {
+                    Text = "+ Add Product",
+                    Size = new Size(124, 34),
+                    CornerRadius = 8,
+                    GradientStart = UITheme.ElectricBlue,
+                    GradientEnd = UITheme.PrimaryBlue,
+                    Font = UITheme.FontBold,
+                    Margin = new Padding(0, 6, 16, 0)
+                };
+                btnPrimaryAdd.Click += (s, e) => NavigateToProductsRequested?.Invoke();
+
+                rightHeaderCluster.Controls.Add(btnHeaderStockIn);
+                rightHeaderCluster.Controls.Add(btnPrimaryAdd);
+            }
+            else
+            {
+                var btnHeaderOut = new Button
+                {
+                    Text = "Stock Out",
+                    Size = new Size(92, 34),
+                    Margin = new Padding(0, 6, 8, 0)
+                };
+                UITheme.StyleSecondaryButton(btnHeaderOut);
+                btnHeaderOut.Click += (s, e) => NavigateToStockOutRequested?.Invoke();
+
+                var btnPrimaryIn = new GradientButton
+                {
+                    Text = "+ Stock In",
+                    Size = new Size(106, 34),
+                    CornerRadius = 8,
+                    GradientStart = UITheme.ElectricBlue,
+                    GradientEnd = UITheme.PrimaryBlue,
+                    Font = UITheme.FontBold,
+                    Margin = new Padding(0, 6, 16, 0)
+                };
+                btnPrimaryIn.Click += (s, e) => NavigateToStockInRequested?.Invoke();
+
+                rightHeaderCluster.Controls.Add(btnHeaderOut);
+                rightHeaderCluster.Controls.Add(btnPrimaryIn);
+            }
+
+            var userMetaPanel = new TableLayoutPanel
+            {
+                ColumnCount = 1,
+                RowCount = 2,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                BackColor = Color.Transparent,
+                Margin = new Padding(0, 2, 10, 0),
+                Padding = new Padding(0)
+            };
 
             _lblAdminName = new Label
             {
@@ -196,10 +265,11 @@ namespace InventoryManagementSystem.Forms
                 ForeColor = UITheme.TextPrimary,
                 BackColor = Color.Transparent,
                 TextAlign = ContentAlignment.MiddleRight,
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                Location = new Point(headerPanel.Width - 268, 6),
-                Size = new Size(212, 24),
-                AutoEllipsis = true
+                Anchor = AnchorStyles.Right,
+                AutoSize = true,
+                MaximumSize = new Size(230, 24),
+                AutoEllipsis = true,
+                Margin = new Padding(0, 0, 0, 1)
             };
 
             _lblDateTime = new Label
@@ -210,88 +280,46 @@ namespace InventoryManagementSystem.Forms
                 ForeColor = UITheme.TextMuted,
                 BackColor = Color.Transparent,
                 TextAlign = ContentAlignment.MiddleRight,
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                Location = new Point(headerPanel.Width - 268, 32),
-                Size = new Size(212, 22)
-            };
-
-            // Clean Header Action Bar (replaces redundant rainbow Quick Actions)
-            var headerActions = new FlowLayoutPanel
-            {
-                FlowDirection = FlowDirection.RightToLeft,
-                WrapContents = false,
+                Anchor = AnchorStyles.Right,
                 AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                BackColor = Color.Transparent,
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                Location = new Point(headerPanel.Width - 540, 12),
                 Margin = new Padding(0)
             };
 
-            if (SessionManager.CanManageProducts)
+            userMetaPanel.Controls.Add(_lblAdminName, 0, 0);
+            userMetaPanel.Controls.Add(_lblDateTime, 0, 1);
+
+            var avatarPanel = new Panel
             {
-                var btnPrimaryAdd = new GradientButton
-                {
-                    Text = "+ Add Product",
-                    Size = new Size(126, 34),
-                    CornerRadius = 8,
-                    GradientStart = UITheme.ElectricBlue,
-                    GradientEnd = UITheme.PrimaryBlue,
-                    Font = UITheme.FontBold,
-                    Margin = new Padding(8, 0, 0, 0)
-                };
-                btnPrimaryAdd.Click += (s, e) => NavigateToProductsRequested?.Invoke();
-
-                var btnHeaderStockIn = new Button
-                {
-                    Text = "Stock In",
-                    Size = new Size(92, 34),
-                    Margin = new Padding(0)
-                };
-                UITheme.StyleSecondaryButton(btnHeaderStockIn);
-                btnHeaderStockIn.Click += (s, e) => NavigateToStockInRequested?.Invoke();
-
-                headerActions.Controls.Add(btnPrimaryAdd);
-                headerActions.Controls.Add(btnHeaderStockIn);
-            }
-            else
+                Size = new Size(42, 42),
+                Margin = new Padding(0, 2, 2, 0),
+                BackColor = Color.Transparent
+            };
+            avatarPanel.Paint += (s, e) =>
             {
-                var btnPrimaryIn = new GradientButton
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                Rectangle avRect = new Rectangle(2, 2, 36, 36);
+                using (Pen ring = new Pen(UITheme.ElectricBlue, 2f))
+                using (SolidBrush fill = new SolidBrush(Color.FromArgb(20, 40, 82)))
                 {
-                    Text = "+ Stock In",
-                    Size = new Size(106, 34),
-                    CornerRadius = 8,
-                    GradientStart = UITheme.ElectricBlue,
-                    GradientEnd = UITheme.PrimaryBlue,
-                    Font = UITheme.FontBold,
-                    Margin = new Padding(8, 0, 0, 0)
-                };
-                btnPrimaryIn.Click += (s, e) => NavigateToStockInRequested?.Invoke();
-
-                var btnHeaderOut = new Button
+                    e.Graphics.FillEllipse(fill, avRect);
+                    e.Graphics.DrawEllipse(ring, avRect);
+                }
+                using (SolidBrush white = new SolidBrush(Color.White))
                 {
-                    Text = "Stock Out",
-                    Size = new Size(96, 34),
-                    Margin = new Padding(0)
-                };
-                UITheme.StyleSecondaryButton(btnHeaderOut);
-                btnHeaderOut.Click += (s, e) => NavigateToStockOutRequested?.Invoke();
-
-                headerActions.Controls.Add(btnPrimaryIn);
-                headerActions.Controls.Add(btnHeaderOut);
-            }
-
-            headerPanel.Resize += (s, e) =>
-            {
-                _lblAdminName.Left = headerPanel.Width - _lblAdminName.Width - 56;
-                _lblDateTime.Left = headerPanel.Width - _lblDateTime.Width - 56;
-                headerActions.Left = Math.Max(340, _lblAdminName.Left - headerActions.Width - 18);
+                    e.Graphics.FillEllipse(white, 14, 10, 12, 12);
+                    e.Graphics.FillPie(white, 9, 23, 22, 16, 180, 180);
+                }
+                using (SolidBrush onlineDot = new SolidBrush(UITheme.TealGlow))
+                {
+                    e.Graphics.FillEllipse(onlineDot, 29, 29, 9, 9);
+                }
             };
 
-            headerPanel.Controls.Add(welcomeStack);
-            headerPanel.Controls.Add(headerActions);
-            headerPanel.Controls.Add(_lblAdminName);
-            headerPanel.Controls.Add(_lblDateTime);
+            rightHeaderCluster.Controls.Add(userMetaPanel);
+            rightHeaderCluster.Controls.Add(avatarPanel);
+
+            headerPanel.Controls.Add(leftHeaderHost, 0, 0);
+            headerPanel.Controls.Add(rightHeaderCluster, 1, 0);
             root.Controls.Add(headerPanel, 0, 0);
 
             // =================================================================
