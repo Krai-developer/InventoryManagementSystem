@@ -238,9 +238,15 @@ namespace InventoryManagementSystem.Theme
             {
                 if (!Enabled)
                 {
-                    using (SolidBrush dis = new SolidBrush(Color.FromArgb(35, 48, 72)))
+                    bool forceDarkDis = Parent?.Name == "SidebarPanel" || Parent?.Parent?.Name == "SidebarPanel";
+                    bool useDarkDis = UITheme.IsDarkMode || forceDarkDis;
+                    Color disFill = useDarkDis ? Color.FromArgb(26, 35, 50) : Color.FromArgb(226, 232, 240);
+                    Color disBorder = useDarkDis ? Color.FromArgb(40, 52, 74) : Color.FromArgb(203, 213, 225);
+                    using (SolidBrush dis = new SolidBrush(disFill))
+                    using (Pen pen = new Pen(disBorder, 1f))
                     {
                         g.FillPath(dis, path);
+                        g.DrawPath(pen, path);
                     }
                 }
                 else if (IsSidebarItem && IsOutline)
@@ -302,7 +308,7 @@ namespace InventoryManagementSystem.Theme
 
             bool forceDarkText = Parent?.Name == "SidebarPanel" || Parent?.Parent?.Name == "SidebarPanel";
             Color textCol = !Enabled
-                ? Color.FromArgb(130, 148, 175)
+                ? ((UITheme.IsDarkMode || forceDarkText) ? Color.FromArgb(100, 116, 139) : Color.FromArgb(148, 163, 184))
                 : (IsSidebarItem && IsOutline
                     ? UITheme.BlendColor(Color.FromArgb(165, 190, 224), Color.White, _hoverProgress)
                     : (IsOutline ? ((UITheme.IsDarkMode || forceDarkText) ? Color.FromArgb(219, 234, 254) : UITheme.TextPrimary) : ForeColor));
