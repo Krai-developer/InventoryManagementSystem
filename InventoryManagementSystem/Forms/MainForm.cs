@@ -40,7 +40,7 @@ namespace InventoryManagementSystem.Forms
         private Label _lblBrandName = null!;
         private Label _lblBrandSub = null!;
         private Label _lblDarkMode = null!;
-        private GradientButton _btnToggleSidebar = null!;
+        private SidebarEdgeToggleButton _btnToggleSidebar = null!;
         private GradientButton _btnCommandTrigger = null!;
         private GradientButton _btnLogout = null!;
         private GradientButton _btnThemeCompact = null!;
@@ -52,6 +52,11 @@ namespace InventoryManagementSystem.Forms
         private const int SidebarExpandedWidth = 228;
         private const int SidebarCollapsedWidth = 64;
         private bool _isSidebarCollapsed = false;
+        private readonly System.Windows.Forms.Timer _sidebarSlideTimer = new System.Windows.Forms.Timer { Interval = 16 };
+        private int _slideStartW;
+        private int _slideTargetW;
+        private float _slideStep = 1f;
+        private bool _slideSwitchedMidway = false;
 
         private ToggleSwitch _tglDarkMode = null!;
 
@@ -115,6 +120,7 @@ namespace InventoryManagementSystem.Forms
 
             _idleWatchdogTimer.Tick += IdleWatchdogTimer_Tick;
             _navAnimTimer.Tick += NavAnimTimer_Tick;
+            _sidebarSlideTimer.Tick += SidebarSlideTimer_Tick;
             Load += MainForm_Load;
             FormClosing += MainForm_FormClosing;
             FormClosed += MainForm_FormClosed;
@@ -157,26 +163,12 @@ namespace InventoryManagementSystem.Forms
             _titleBarPanel.DoubleClick += (s, e) => ToggleMaximize();
             _titleBarPanel.Paint += (s, e) =>
             {
-                UITheme.DrawIsometricCube(e.Graphics, new RectangleF(46, 7, 22, 22), glowing: false);
+                UITheme.DrawIsometricCube(e.Graphics, new RectangleF(10, 7, 22, 22), glowing: false);
                 using (Pen border = new Pen(UITheme.BorderSubtle, 1))
                 {
                     e.Graphics.DrawLine(border, 0, _titleBarPanel.Height - 1, _titleBarPanel.Width, _titleBarPanel.Height - 1);
                 }
             };
-
-            // Fixed-anchor Sidebar Toggle Button (never moves when opening/closing the sidebar)
-            _btnToggleSidebar = new GradientButton
-            {
-                IconKind = "SIDEBAR",
-                IconOnly = true,
-                IsSidebarItem = true,
-                IsOutline = true,
-                Location = new Point(8, 5),
-                Size = new Size(32, 26),
-                CornerRadius = 6
-            };
-            _btnToggleSidebar.Click += (s, e) => ToggleSidebar();
-            _sidebarToolTip.SetToolTip(_btnToggleSidebar, "Collapse sidebar (Ctrl+B)");
 
             string roleBadge = SessionManager.CurrentUser != null
                 ? $"  •  {SessionManager.CurrentUser.FullName} ({SessionManager.CurrentUser.Role})"
@@ -188,7 +180,7 @@ namespace InventoryManagementSystem.Forms
                 Font = new Font("Segoe UI Semibold", 9.25F, FontStyle.Regular),
                 ForeColor = UITheme.TextPrimary,
                 BackColor = Color.Transparent,
-                Location = new Point(74, 9),
+                Location = new Point(38, 9),
                 AutoSize = true
             };
             _lblAppTitle.MouseDown += TitleBar_MouseDown;
@@ -202,7 +194,6 @@ namespace InventoryManagementSystem.Forms
             _btnWinMin = CreateWindowButton("—", Color.FromArgb(30, 58, 110));
             _btnWinMin.Click += (s, e) => WindowState = FormWindowState.Minimized;
 
-            _titleBarPanel.Controls.Add(_btnToggleSidebar);
             _titleBarPanel.Controls.Add(_lblAppTitle);
             _titleBarPanel.Controls.Add(_btnWinMin);
             _titleBarPanel.Controls.Add(_btnWinMax);
@@ -359,7 +350,7 @@ namespace InventoryManagementSystem.Forms
                 UITheme.DrawIsometricCube(g, new RectangleF(cubeX, cubeY, cubeSize, cubeSize), glowing: false);
 
                 // Subtle divider line separating brand header from grouped navigation
-                int divY = _isSidebarCollapsed ? 58 : 114;
+                int divY = _isSidebarCollapsed ? 88 : 114;
                 int padX = _isSidebarCollapsed ? 14 : 16;
                 using (Pen div = new Pen(UITheme.BorderSubtle, 1f))
                 {
@@ -382,8 +373,8 @@ namespace InventoryManagementSystem.Forms
                 ForeColor = UITheme.TextPrimary,
                 BackColor = Color.Transparent,
                 TextAlign = ContentAlignment.MiddleCenter,
-                Location = new Point(10, 58),
-                Size = new Size(208, 28)
+                Location = new Point(26, 58),
+                Size = new Size(160, 28)
             };
 
             _lblBrandSub = new Label
@@ -534,6 +525,33 @@ namespace InventoryManagementSystem.Forms
             Controls.Add(_sidebarPanel);
             Controls.Add(_mainMenuStrip);
             Controls.Add(_titleBarPanel);
+
+            // Circular collapse/expand chevron button docked cleanly inside the sidebar's right edge
+            _btnToggleSidebar = new SidebarEdgeToggleButton
+            {
+                Size = new Size(26, 26)
+            };
+            _btnToggleSidebar.Click += (s, e) => ToggleSidebar();
+            _sidebarToolTip.SetToolTip(_btnToggleSidebar, "Collapse sidebar (Ctrl+B)");
+            _sidebarPanel.Controls.Add(_btnToggleSidebar);
+            _btnToggleSidebar.BringToFront();
+
+            _sidebarPanel.SizeChanged += (s, e) => PositionEdgeToggleButton();
+            PositionEdgeToggleButton();
+        }
+
+        private void PositionEdgeToggleButton()
+        {
+            if (_btnToggleSidebar == null || _sidebarPanel == null) return;
+            if (_isSidebarCollapsed && _sidebarPanel.Width <= SidebarCollapsedWidth + 8)
+            {
+                _btnToggleSidebar.Location = new Point((_sidebarPanel.Width - _btnToggleSidebar.Width) / 2, 54);
+            }
+            else
+            {
+                _btnToggleSidebar.Location = new Point(Math.Max(19, _sidebarPanel.Width - _btnToggleSidebar.Width - 8), 59);
+            }
+            _btnToggleSidebar.BringToFront();
         }
 
         private void AddSidebarSectionHeader(string title, ref int y, bool visible = true)
@@ -706,6 +724,8 @@ namespace InventoryManagementSystem.Forms
 
         private void MainForm_FormClosed(object? sender, FormClosedEventArgs e)
         {
+            _sidebarSlideTimer.Stop();
+            _sidebarSlideTimer.Dispose();
             _sidebarToolTip.Dispose();
             _navAnimTimer.Stop();
             _navAnimTimer.Dispose();
@@ -716,27 +736,91 @@ namespace InventoryManagementSystem.Forms
 
         public void ToggleSidebar()
         {
-            SetSidebarCollapsed(!_isSidebarCollapsed, animate: false);
+            SetSidebarCollapsed(!_isSidebarCollapsed, animate: IsHandleCreated && Visible);
         }
 
-        public void SetSidebarCollapsed(bool collapsed, bool animate = false)
+        public void SetSidebarCollapsed(bool collapsed, bool animate = true)
         {
-            _ = animate;
             _isSidebarCollapsed = collapsed;
+            _btnToggleSidebar.IsCollapsed = collapsed;
+            _btnToggleSidebar.Invalidate();
             _sidebarToolTip.SetToolTip(_btnToggleSidebar, collapsed ? "Expand sidebar (Ctrl+B)" : "Collapse sidebar (Ctrl+B)");
 
-            bool canFreeze = IsHandleCreated && Visible;
-            if (canFreeze) SendMessage(Handle, WM_SETREDRAW, 0, 0);
+            int targetW = collapsed ? SidebarCollapsedWidth : SidebarExpandedWidth;
+
+            if (!animate || !IsHandleCreated || !Visible)
+            {
+                _sidebarSlideTimer.Stop();
+                _contentHostPanel.Dock = DockStyle.Fill;
+                _sidebarPanel.Width = targetW;
+                ApplySidebarCollapsedLayout(collapsed);
+                PositionEdgeToggleButton();
+                return;
+            }
+
+            // Silky 60 FPS zero-reflow slide: keep _contentHostPanel at a constant width and only shift .Left during slide!
+            _slideStartW = _sidebarPanel.Width;
+            _slideTargetW = targetW;
+            _slideStep = 0f;
+            _slideSwitchedMidway = false;
+
+            int contentTop = _sidebarPanel.Top;
+            int contentHeight = Math.Max(100, ClientSize.Height - contentTop);
+            int fixedWidth = Math.Max(400, ClientSize.Width - Math.Min(_slideStartW, _slideTargetW));
+
+            SendMessage(Handle, WM_SETREDRAW, 0, 0);
             try
             {
-                SuspendLayout();
-                _sidebarPanel.Width = collapsed ? SidebarCollapsedWidth : SidebarExpandedWidth;
-                ApplySidebarCollapsedLayout(collapsed);
-                ResumeLayout(true);
+                _contentHostPanel.Dock = DockStyle.None;
+                _contentHostPanel.SetBounds(_slideStartW, contentTop, fixedWidth, contentHeight);
+                if (collapsed)
+                {
+                    // Switch sidebar items to compact icons up front so nothing clips as width shrinks
+                    ApplySidebarCollapsedLayout(true);
+                    _slideSwitchedMidway = true;
+                }
             }
             finally
             {
-                if (canFreeze)
+                SendMessage(Handle, WM_SETREDRAW, 1, 0);
+                Invalidate(true);
+            }
+
+            _sidebarSlideTimer.Start();
+        }
+
+        private void SidebarSlideTimer_Tick(object? sender, EventArgs e)
+        {
+            _slideStep = Math.Min(1f, _slideStep + 0.085f); // ~190ms silky EaseOutCubic
+            float inv = 1f - _slideStep;
+            float eased = 1f - (inv * inv * inv);
+            int curW = (int)Math.Round(_slideStartW + (_slideTargetW - _slideStartW) * eased);
+
+            if (!_isSidebarCollapsed && !_slideSwitchedMidway && curW >= 150)
+            {
+                ApplySidebarCollapsedLayout(false);
+                _slideSwitchedMidway = true;
+            }
+
+            _sidebarPanel.Width = curW;
+            _contentHostPanel.Left = curW;
+            PositionEdgeToggleButton();
+
+            if (_slideStep >= 1f)
+            {
+                _sidebarSlideTimer.Stop();
+                SendMessage(Handle, WM_SETREDRAW, 0, 0);
+                try
+                {
+                    _sidebarPanel.Width = _slideTargetW;
+                    if (!_slideSwitchedMidway)
+                    {
+                        ApplySidebarCollapsedLayout(_isSidebarCollapsed);
+                    }
+                    _contentHostPanel.Dock = DockStyle.Fill;
+                    PositionEdgeToggleButton();
+                }
+                finally
                 {
                     SendMessage(Handle, WM_SETREDRAW, 1, 0);
                     Invalidate(true);
@@ -757,13 +841,13 @@ namespace InventoryManagementSystem.Forms
 
             if (collapsed)
             {
-                _btnCommandTrigger.Location = new Point(12, 68);
+                _btnCommandTrigger.Location = new Point(12, 98);
                 _btnCommandTrigger.Size = new Size(40, 34);
                 _btnCommandTrigger.IconOnly = true;
 
                 foreach (var hdr in _sidebarSectionHeaders) hdr.Visible = false;
 
-                int y = 112;
+                int y = 142;
                 void PlaceRailBtn(GradientButton b)
                 {
                     if (!b.Visible) return;
@@ -1133,6 +1217,7 @@ namespace InventoryManagementSystem.Forms
             _lblDarkMode.BackColor = isDark ? Color.FromArgb(17, 24, 39) : Color.FromArgb(241, 245, 249);
             _btnThemeCompact.IconKind = isDark ? "SUN" : "MOON";
             _btnThemeCompact.Invalidate();
+            _btnToggleSidebar?.Invalidate();
             _sidebarPanel.Invalidate(true);
             _darkModePanel.Invalidate(true);
 
@@ -1284,6 +1369,98 @@ namespace InventoryManagementSystem.Forms
                 }
 
                 return false;
+            }
+        }
+
+        /// <summary>
+        /// Floating circular chevron toggle button straddling the sidebar's right divider edge.
+        /// </summary>
+        private sealed class SidebarEdgeToggleButton : Control
+        {
+            private bool _hovered;
+
+            [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+            public bool IsCollapsed { get; set; }
+
+            public SidebarEdgeToggleButton()
+            {
+                SetStyle(ControlStyles.AllPaintingInWmPaint |
+                         ControlStyles.UserPaint |
+                         ControlStyles.ResizeRedraw |
+                         ControlStyles.OptimizedDoubleBuffer, true);
+                DoubleBuffered = true;
+                Cursor = Cursors.Hand;
+                Size = new Size(26, 26);
+            }
+
+            protected override void OnResize(EventArgs e)
+            {
+                base.OnResize(e);
+                using GraphicsPath gp = new GraphicsPath();
+                gp.AddEllipse(0, 0, Width, Height);
+                Region = new Region(gp);
+            }
+
+            protected override void OnMouseEnter(EventArgs e)
+            {
+                _hovered = true;
+                Invalidate();
+                base.OnMouseEnter(e);
+            }
+
+            protected override void OnMouseLeave(EventArgs e)
+            {
+                _hovered = false;
+                Invalidate();
+                base.OnMouseLeave(e);
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+
+                Color fillCol = _hovered
+                    ? UITheme.ElectricBlue
+                    : (UITheme.IsDarkMode ? Color.FromArgb(22, 31, 48) : Color.White);
+                Color borderCol = _hovered
+                    ? UITheme.ElectricBlue
+                    : (UITheme.IsDarkMode ? Color.FromArgb(51, 65, 85) : Color.FromArgb(203, 213, 225));
+                Color arrowCol = _hovered
+                    ? Color.White
+                    : (UITheme.IsDarkMode ? Color.FromArgb(203, 213, 225) : Color.FromArgb(51, 65, 85));
+
+                RectangleF circle = new RectangleF(1f, 1f, Width - 2.5f, Height - 2.5f);
+                using (SolidBrush fill = new SolidBrush(fillCol))
+                using (Pen border = new Pen(borderCol, 1.3f))
+                {
+                    g.FillEllipse(fill, circle);
+                    g.DrawEllipse(border, circle);
+                }
+
+                float cx = Width / 2f;
+                float cy = Height / 2f;
+                using Pen chev = new Pen(arrowCol, 1.7f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+                if (IsCollapsed)
+                {
+                    // Right chevron ›
+                    g.DrawLines(chev, new[]
+                    {
+                        new PointF(cx - 1.8f, cy - 4.0f),
+                        new PointF(cx + 2.4f, cy),
+                        new PointF(cx - 1.8f, cy + 4.0f)
+                    });
+                }
+                else
+                {
+                    // Left chevron ‹
+                    g.DrawLines(chev, new[]
+                    {
+                        new PointF(cx + 1.8f, cy - 4.0f),
+                        new PointF(cx - 2.4f, cy),
+                        new PointF(cx + 1.8f, cy + 4.0f)
+                    });
+                }
             }
         }
     }
