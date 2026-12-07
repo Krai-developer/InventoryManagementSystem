@@ -139,6 +139,9 @@ namespace InventoryManagementSystem.Theme
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public bool IsSidebarItem { get; set; } = false;
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool IconOnly { get; set; } = false;
+
         public GradientButton()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint |
@@ -238,10 +241,8 @@ namespace InventoryManagementSystem.Theme
             {
                 if (!Enabled)
                 {
-                    bool forceDarkDis = Parent?.Name == "SidebarPanel" || Parent?.Parent?.Name == "SidebarPanel";
-                    bool useDarkDis = UITheme.IsDarkMode || forceDarkDis;
-                    Color disFill = useDarkDis ? Color.FromArgb(26, 35, 50) : Color.FromArgb(226, 232, 240);
-                    Color disBorder = useDarkDis ? Color.FromArgb(40, 52, 74) : Color.FromArgb(203, 213, 225);
+                    Color disFill = UITheme.IsDarkMode ? Color.FromArgb(26, 35, 50) : Color.FromArgb(226, 232, 240);
+                    Color disBorder = UITheme.IsDarkMode ? Color.FromArgb(40, 52, 74) : Color.FromArgb(203, 213, 225);
                     using (SolidBrush dis = new SolidBrush(disFill))
                     using (Pen pen = new Pen(disBorder, 1f))
                     {
@@ -254,7 +255,8 @@ namespace InventoryManagementSystem.Theme
                     if (_hoverProgress > 0.01f)
                     {
                         int alpha = (int)Math.Round(255 * _hoverProgress);
-                        using (SolidBrush hoverFill = new SolidBrush(Color.FromArgb(alpha, 24, 33, 51)))
+                        Color hovBase = UITheme.IsDarkMode ? Color.FromArgb(24, 33, 51) : Color.FromArgb(239, 246, 255);
+                        using (SolidBrush hoverFill = new SolidBrush(Color.FromArgb(alpha, hovBase)))
                         {
                             g.FillPath(hoverFill, path);
                         }
@@ -262,11 +264,9 @@ namespace InventoryManagementSystem.Theme
                 }
                 else if (IsOutline)
                 {
-                    bool forceDark = Parent?.Name == "SidebarPanel" || Parent?.Parent?.Name == "SidebarPanel";
-                    bool useDark = UITheme.IsDarkMode || forceDark;
-                    Color baseFill = useDark ? Color.FromArgb(20, 29, 46) : Color.FromArgb(248, 250, 252);
-                    Color hovFill = useDark ? Color.FromArgb(30, 42, 64) : Color.FromArgb(239, 246, 255);
-                    Color basePen = useDark ? Color.FromArgb(45, 58, 82) : Color.FromArgb(203, 213, 225);
+                    Color baseFill = UITheme.IsDarkMode ? Color.FromArgb(20, 29, 46) : Color.FromArgb(248, 250, 252);
+                    Color hovFill = UITheme.IsDarkMode ? Color.FromArgb(30, 42, 64) : Color.FromArgb(239, 246, 255);
+                    Color basePen = UITheme.IsDarkMode ? Color.FromArgb(45, 58, 82) : Color.FromArgb(203, 213, 225);
                     Color hovPen = Color.FromArgb(150, 59, 130, 246);
 
                     Color fillC = UITheme.BlendColorAlpha(baseFill, hovFill, _hoverProgress);
@@ -296,7 +296,7 @@ namespace InventoryManagementSystem.Theme
                         g.DrawPath(rim, path);
                     }
 
-                    if (IsActiveNav)
+                    if (IsActiveNav && !IconOnly)
                     {
                         using (SolidBrush bar = new SolidBrush(Color.FromArgb(56, 189, 248)))
                         {
@@ -306,21 +306,32 @@ namespace InventoryManagementSystem.Theme
                 }
             }
 
-            bool forceDarkText = Parent?.Name == "SidebarPanel" || Parent?.Parent?.Name == "SidebarPanel";
             Color textCol = !Enabled
-                ? ((UITheme.IsDarkMode || forceDarkText) ? Color.FromArgb(100, 116, 139) : Color.FromArgb(148, 163, 184))
+                ? (UITheme.IsDarkMode ? Color.FromArgb(100, 116, 139) : Color.FromArgb(148, 163, 184))
                 : (IsSidebarItem && IsOutline
-                    ? UITheme.BlendColor(Color.FromArgb(165, 190, 224), Color.White, _hoverProgress)
-                    : (IsOutline ? ((UITheme.IsDarkMode || forceDarkText) ? Color.FromArgb(219, 234, 254) : UITheme.TextPrimary) : ForeColor));
+                    ? (UITheme.IsDarkMode
+                        ? UITheme.BlendColor(Color.FromArgb(165, 190, 224), Color.White, _hoverProgress)
+                        : UITheme.BlendColor(Color.FromArgb(51, 65, 85), UITheme.PrimaryBlue, _hoverProgress))
+                    : (IsOutline ? (UITheme.IsDarkMode ? Color.FromArgb(219, 234, 254) : UITheme.TextPrimary) : ForeColor));
 
             bool hasIcon = !string.IsNullOrWhiteSpace(IconKind);
-            if (hasIcon && TextAlign == ContentAlignment.MiddleLeft)
+            if (hasIcon && (IconOnly || TextAlign == ContentAlignment.MiddleLeft))
             {
                 Color iconCol = IsSidebarItem && IsOutline
-                    ? UITheme.BlendColor(Color.FromArgb(148, 175, 214), Color.FromArgb(56, 189, 248), _hoverProgress)
-                    : (IsOutline ? UITheme.BlendColor(Color.FromArgb(147, 197, 253), Color.FromArgb(56, 189, 248), _hoverProgress) : Color.White);
-                UITheme.DrawNavIcon(g, IconKind, new RectangleF(14, (Height - 16) / 2f, 16, 16), iconCol);
+                    ? (UITheme.IsDarkMode
+                        ? UITheme.BlendColor(Color.FromArgb(148, 175, 214), UITheme.ElectricBlue, _hoverProgress)
+                        : UITheme.BlendColor(Color.FromArgb(71, 85, 105), UITheme.PrimaryBlue, _hoverProgress))
+                    : (IsOutline
+                        ? (UITheme.IsDarkMode
+                            ? UITheme.BlendColor(Color.FromArgb(147, 197, 253), UITheme.ElectricBlue, _hoverProgress)
+                            : UITheme.BlendColor(Color.FromArgb(71, 85, 105), UITheme.PrimaryBlue, _hoverProgress))
+                        : Color.White);
+                float iconX = IconOnly ? (Width - 16) / 2f : 14f;
+                UITheme.DrawNavIcon(g, IconKind, new RectangleF(iconX, (Height - 16) / 2f, 16, 16), iconCol);
             }
+
+            if (IconOnly && hasIcon)
+                return;
 
             TextFormatFlags flags = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
             if (TextAlign == ContentAlignment.MiddleLeft)
@@ -875,33 +886,32 @@ namespace InventoryManagementSystem.Theme
     {
         public override Color MenuStripGradientBegin => UITheme.TopBarBg;
         public override Color MenuStripGradientEnd => UITheme.TopBarBg;
-        public override Color MenuItemSelected => Color.FromArgb(30, 58, 110);
-        public override Color MenuItemSelectedGradientBegin => Color.FromArgb(30, 58, 110);
-        public override Color MenuItemSelectedGradientEnd => Color.FromArgb(30, 58, 110);
-        public override Color MenuItemPressedGradientBegin => UITheme.PrimaryBlue;
-        public override Color MenuItemPressedGradientEnd => UITheme.PrimaryBlue;
-        public override Color MenuItemBorder => Color.FromArgb(56, 139, 253);
-        public override Color MenuBorder => Color.FromArgb(40, 76, 136);
-        public override Color ToolStripDropDownBackground => Color.FromArgb(12, 22, 44);
-        public override Color ImageMarginGradientBegin => Color.FromArgb(12, 22, 44);
-        public override Color ImageMarginGradientMiddle => Color.FromArgb(12, 22, 44);
-        public override Color ImageMarginGradientEnd => Color.FromArgb(12, 22, 44);
-        public override Color SeparatorDark => Color.FromArgb(36, 56, 94);
+        public override Color MenuItemSelected => UITheme.IsDarkMode ? Color.FromArgb(30, 48, 82) : Color.FromArgb(219, 234, 254);
+        public override Color MenuItemSelectedGradientBegin => MenuItemSelected;
+        public override Color MenuItemSelectedGradientEnd => MenuItemSelected;
+        public override Color MenuItemPressedGradientBegin => UITheme.IsDarkMode ? Color.FromArgb(37, 99, 235) : Color.FromArgb(191, 219, 254);
+        public override Color MenuItemPressedGradientEnd => MenuItemPressedGradientBegin;
+        public override Color MenuItemBorder => UITheme.IsDarkMode ? Color.FromArgb(59, 130, 246) : Color.FromArgb(147, 197, 253);
+        public override Color MenuBorder => UITheme.BorderSubtle;
+        public override Color ToolStripDropDownBackground => UITheme.IsDarkMode ? Color.FromArgb(14, 19, 29) : Color.White;
+        public override Color ImageMarginGradientBegin => ToolStripDropDownBackground;
+        public override Color ImageMarginGradientMiddle => ToolStripDropDownBackground;
+        public override Color ImageMarginGradientEnd => ToolStripDropDownBackground;
+        public override Color SeparatorDark => UITheme.BorderSubtle;
         public override Color SeparatorLight => Color.Transparent;
     }
 
     /// <summary>
-    /// Centralized Dark Navy & Electric-Blue Glass Theme matching the reference design,
-    /// with live Dark/Light mode switching support.
+    /// Centralized Obsidian Dark & Crisp Light Theme with live Dark/Light mode switching support.
     /// </summary>
     public static class UITheme
     {
         public static bool IsDarkMode { get; set; } = true;
 
-        // Dynamic theme-aware colors (3-tier neutral obsidian palette in Dark Mode)
-        public static Color TopBarBg          => IsDarkMode ? Color.FromArgb(9, 12, 19)     : Color.FromArgb(24, 34, 54);
+        // Dynamic theme-aware colors (3-tier neutral obsidian in Dark Mode, crisp alabaster in Light Mode)
+        public static Color TopBarBg          => IsDarkMode ? Color.FromArgb(9, 12, 19)     : Color.FromArgb(248, 250, 252);
         public static Color CanvasBg          => IsDarkMode ? Color.FromArgb(11, 15, 23)    : Color.FromArgb(241, 245, 249);
-        public static Color SidebarBg         => IsDarkMode ? Color.FromArgb(14, 19, 29)    : Color.FromArgb(20, 31, 54);
+        public static Color SidebarBg         => IsDarkMode ? Color.FromArgb(14, 19, 29)    : Color.White;
         public static Color CardSurface       => IsDarkMode ? Color.FromArgb(17, 24, 39)    : Color.White;
         public static Color InputSurface      => IsDarkMode ? Color.FromArgb(22, 31, 48)    : Color.White;
         public static Color BorderSubtle      => IsDarkMode ? Color.FromArgb(30, 41, 59)    : Color.FromArgb(216, 224, 236);
@@ -1451,6 +1461,18 @@ namespace InventoryManagementSystem.Theme
                 case "SETTINGS":
                     g.DrawEllipse(pen, x + 5.5f, y + 5.5f, 5, 5);
                     g.DrawEllipse(pen, x + 2, y + 2, 12, 12);
+                    break;
+                case "SEARCH":
+                    g.DrawEllipse(pen, x + 2, y + 2, 9.5f, 9.5f);
+                    g.DrawLine(pen, x + 10.2f, y + 10.2f, x + 14.5f, y + 14.5f);
+                    break;
+                case "LOGOUT":
+                    g.DrawLine(pen, x + 2.5f, y + 2.5f, x + 8, y + 2.5f);
+                    g.DrawLine(pen, x + 2.5f, y + 2.5f, x + 2.5f, y + 13.5f);
+                    g.DrawLine(pen, x + 2.5f, y + 13.5f, x + 8, y + 13.5f);
+                    g.DrawLine(pen, x + 6.5f, y + 8, x + 14, y + 8);
+                    g.DrawLine(pen, x + 11, y + 5, x + 14, y + 8);
+                    g.DrawLine(pen, x + 11, y + 11, x + 14, y + 8);
                     break;
                 default:
                     g.FillEllipse(brush, x + 5, y + 5, 6, 6);
